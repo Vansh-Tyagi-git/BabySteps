@@ -1,0 +1,160 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-caveat), 'Segoe Print', cursive;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* babysteps palette */
+  --color-cream: #fff9f4;
+  --color-ink: #302044;
+  --color-her: #f45b9a;
+  --color-her-deep: #b82b66;
+  --color-her-soft: #fce4f0;
+  --color-us: #6fb43a;
+  --color-us-deep: #3d7417;
+  --color-us-bar: #a8db65;
+  --color-us-soft: #eaf5dc;
+  --color-mine: #e8a21f;
+  --color-mine-deep: #9a5b00;
+  --color-mine-soft: #fff2d4;
+  --color-lav: #e9ddfb;
+  --color-lav-soft: #f5eefe;
+  --color-purple: #7651a5;
+  --color-purple-deep: #54347f;
+
+  --radius-sm: calc(var(--radius) * 0.55);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.35);
+  --radius-2xl: calc(var(--radius) * 1.75);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.7);
+}
+
+:root {
+  color-scheme: light;
+  --radius: 0.9rem;
+
+  --background: #fff9f4;
+  --foreground: #302044;
+  --card: #ffffff;
+  --card-foreground: #302044;
+  --popover: #ffffff;
+  --popover-foreground: #302044;
+  --primary: #f45b9a;
+  --primary-foreground: #ffffff;
+  --secondary: #f3ecfd;
+  --secondary-foreground: #54347f;
+  --muted: #faf3f8;
+  --muted-foreground: #7c6a93;
+  --accent: #fce4f0;
+  --accent-foreground: #b82b66;
+  --destructive: #d6455d;
+  --border: #f1e3f2;
+  --input: #ecdcef;
+  --ring: #f45b9a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    line-height: 1.55;
+  }
+  ::selection {
+    background: #fcd0e4;
+    color: #6c1b45;
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+}
+
+/* Soft layered pastel canvas used behind the app */
+@utility dream-canvas {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 32rem at 88% -6%, rgb(233 221 251 / 0.85), transparent 65%),
+    radial-gradient(48rem 30rem at -8% 12%, rgb(252 228 240 / 0.95), transparent 62%),
+    radial-gradient(52rem 34rem at 50% 110%, rgb(233 221 251 / 0.55), transparent 68%);
+  background-attachment: fixed;
+}
+
+@utility auth-canvas {
+  background-color: #fdf1f8;
+  background-image:
+    radial-gradient(48rem 34rem at 12% 8%, rgb(252 228 240 / 1), transparent 62%),
+    radial-gradient(46rem 34rem at 92% 6%, rgb(233 221 251 / 1), transparent 60%),
+    radial-gradient(44rem 30rem at 78% 96%, rgb(255 226 241 / 1), transparent 62%),
+    radial-gradient(40rem 28rem at 6% 92%, rgb(236 222 252 / 0.95), transparent 64%);
+}
+
+@utility card-soft {
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgb(255 255 255 / 0.9);
+  box-shadow:
+    0 1px 0 0 rgb(255 255 255 / 0.85) inset,
+    0 18px 40px -26px rgb(118 81 165 / 0.35),
+    0 4px 14px -8px rgb(244 91 154 / 0.18);
+}
+
+@utility input-soft {
+  @apply w-full rounded-xl border border-input bg-white/90 text-ink placeholder:text-muted-foreground/70 outline-none transition-shadow;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@utility animate-float-soft {
+  animation: float-soft 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-soft {
+    animation: none;
+  }
+}
