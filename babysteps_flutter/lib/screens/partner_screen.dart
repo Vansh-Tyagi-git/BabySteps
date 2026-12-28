@@ -115,7 +115,7 @@ class _PartnerScreenState extends State<PartnerScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               Text(
-                'Send a little cheer (+5 XP)',
+                'Send a little cheer',
                 style: AppTheme.hand(fontSize: 22, color: AppColors.herDeep),
               ),
               const SizedBox(height: 8),

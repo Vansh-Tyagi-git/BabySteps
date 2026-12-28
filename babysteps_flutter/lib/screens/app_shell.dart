@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,16 +6,12 @@ import 'package:babysteps_app/core/app_controller.dart';
 import 'package:babysteps_app/core/models.dart';
 import 'package:babysteps_app/core/theme.dart';
 import 'package:babysteps_app/core/utils.dart';
-import 'package:babysteps_app/screens/achievements_screen.dart';
 import 'package:babysteps_app/screens/bet_arena_screen.dart';
-import 'package:babysteps_app/screens/calendar_screen.dart';
 import 'package:babysteps_app/screens/chat_screen.dart';
 import 'package:babysteps_app/screens/dashboard_screen.dart';
 import 'package:babysteps_app/screens/dreams_screen.dart';
-import 'package:babysteps_app/screens/little_things_screen.dart';
 import 'package:babysteps_app/screens/our_dreams_screen.dart';
 import 'package:babysteps_app/screens/partner_screen.dart';
-import 'package:babysteps_app/screens/reviews_screen.dart';
 import 'package:babysteps_app/screens/settings_screen.dart';
 import 'package:babysteps_app/screens/tasks_screen.dart';
 import 'package:babysteps_app/widgets/common.dart';
@@ -40,11 +37,7 @@ const List<_NavDestination> _drawerItems = <_NavDestination>[
   _NavDestination(route: '/partner', label: "Partner's Space", icon: Icons.volunteer_activism_rounded),
   _NavDestination(route: '/our-dreams', label: 'Our Dreams', icon: Icons.groups_rounded),
   _NavDestination(route: '/bet-arena', label: 'Bet Arena', icon: Icons.emoji_events_rounded, badge: 'new'),
-  _NavDestination(route: '/calendar', label: 'Calendar', icon: Icons.calendar_month_rounded),
   _NavDestination(route: '/chat', label: 'Chat', icon: Icons.chat_bubble_rounded),
-  _NavDestination(route: '/achievements', label: 'Achievements', icon: Icons.military_tech_rounded),
-  _NavDestination(route: '/reviews', label: 'Reviews', icon: Icons.menu_book_rounded),
-  _NavDestination(route: '/little-things', label: 'Little Things', icon: Icons.card_giftcard_rounded),
   _NavDestination(route: '/settings', label: 'Settings', icon: Icons.settings_rounded),
 ];
 
@@ -59,12 +52,71 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   String _route = '/dashboard';
+  final List<String> _history = <String>[];
   int _lastToastSeq = 0;
 
   void _go(String route) {
-    setState(() => _route = route);
+    if (route == _route) return;
+    setState(() {
+      if (route == '/dashboard') {
+        _history.clear();
+      } else {
+        _history.add(_route);
+      }
+      _route = route;
+    });
     if (route == '/chat') {
       context.read<AppController>().markMessagesSeen();
+    }
+  }
+
+  Future<void> _handleBack() async {
+    if (_route != '/dashboard') {
+      final String previous =
+          _history.isNotEmpty ? _history.removeLast() : '/dashboard';
+      setState(() => _route = previous);
+      if (previous == '/chat') {
+        context.read<AppController>().markMessagesSeen();
+      }
+      return;
+    }
+    final bool? shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) {
+        return AlertDialog(
+          backgroundColor: AppColors.cream,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: const Text(
+            'Confirm leaving',
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              color: AppColors.ink,
+            ),
+          ),
+          content: const Text(
+            'Are you sure you want to leave babysteps.?',
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              color: AppColors.mutedFg,
+            ),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Stay'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Leave'),
+            ),
+          ],
+        );
+      },
+    );
+    if (shouldLeave == true) {
+      await SystemNavigator.pop();
     }
   }
 
@@ -180,16 +232,8 @@ class _AppShellState extends State<AppShell> {
         return const OurDreamsScreen();
       case '/bet-arena':
         return const BetArenaScreen();
-      case '/calendar':
-        return const CalendarScreen();
       case '/chat':
         return const ChatScreen();
-      case '/achievements':
-        return const AchievementsScreen();
-      case '/reviews':
-        return const ReviewsScreen();
-      case '/little-things':
-        return const LittleThingsScreen();
       case '/settings':
         return SettingsScreen(onConnect: widget.onNavigateConnect);
       case '/dashboard':
@@ -208,8 +252,6 @@ class _AppShellState extends State<AppShell> {
         return 2;
       case '/chat':
         return 3;
-      case '/little-things':
-        return 4;
       default:
         return 0;
     }
@@ -251,13 +293,27 @@ class _AppShellState extends State<AppShell> {
 
     final int unreadN = ctrl.unreadNotifications;
     final int unreadM = ctrl.unreadMessages;
-    final XpLevelInfo lvl = xpLevel(ctrl.state.xp);
+    final bool isHome = _route == '/dashboard';
 
-    return DreamCanvas(
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          title: const BrandLogo(fontSize: 21),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: DreamCanvas(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            leading: isHome
+                ? null
+                : IconButton(
+                    tooltip: 'Back',
+                    onPressed: _handleBack,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+            title: const BrandLogo(fontSize: 21),
           actions: <Widget>[
             Stack(
               children: <Widget>[
@@ -348,7 +404,7 @@ class _AppShellState extends State<AppShell> {
                                 ),
                               ),
                               Text(
-                                'Level ${lvl.level} · ${ctrl.state.xp} XP · ${ctrl.state.streak}d streak',
+                                '${ctrl.state.streak} day streak',
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -441,8 +497,6 @@ class _AppShellState extends State<AppShell> {
                 _go('/tasks');
               case 3:
                 _go('/chat');
-              case 4:
-                _go('/little-things');
             }
           },
           destinations: <NavigationDestination>[
@@ -471,14 +525,10 @@ class _AppShellState extends State<AppShell> {
               selectedIcon: const Icon(Icons.chat_bubble_rounded, color: AppColors.herDeep),
               label: 'Chat',
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.card_giftcard_outlined),
-              selectedIcon: Icon(Icons.card_giftcard_rounded, color: AppColors.herDeep),
-              label: 'Extras',
-            ),
           ],
         ),
       ),
+    ),
     );
   }
 }

@@ -49,7 +49,7 @@ class AppTheme {
     FontWeight fontWeight = FontWeight.w700,
     double height = 1.05,
   }) {
-    return GoogleFonts.caveat(
+    return GoogleFonts.amaticSc(
       fontSize: fontSize,
       color: color,
       fontWeight: fontWeight,
@@ -100,7 +100,8 @@ class AppTheme {
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.input),

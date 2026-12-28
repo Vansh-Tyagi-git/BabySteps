@@ -29,7 +29,7 @@ class DreamCanvas extends StatelessWidget {
   }
 }
 
-/// Brand mark `babysteps.` with heart dot.
+/// Brand mark `babysteps.` with custom icon asset.
 class BrandLogo extends StatelessWidget {
   const BrandLogo({super.key, this.fontSize = 24});
 
@@ -37,31 +37,31 @@ class BrandLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final double iconSize = fontSize + 8;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Container(
-          width: fontSize + 8,
-          height: fontSize + 8,
+          width: iconSize,
+          height: iconSize,
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: <Color>[AppColors.her, Color(0xFF9F7AEA)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
             borderRadius: BorderRadius.circular(11),
             boxShadow: <BoxShadow>[
               BoxShadow(
-                color: withOpacityColor(AppColors.her, 0.35),
+                color: withOpacityColor(AppColors.her, 0.28),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
             ],
           ),
-          child: Icon(
-            Icons.favorite_rounded,
-            color: Colors.white,
-            size: fontSize * 0.68,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11),
+            child: Image.asset(
+              'assets/images/icon.webp',
+              width: iconSize,
+              height: iconSize,
+              fit: BoxFit.cover,
+            ),
           ),
         ),
         const SizedBox(width: 9),

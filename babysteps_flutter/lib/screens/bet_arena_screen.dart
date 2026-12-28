@@ -355,7 +355,7 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                         if (bet.status == BetStatus.active && bet.proofSubmitted)
                           ElevatedButton(
                             onPressed: () => ctrl.betConfirm(bet.id),
-                            child: const Text('Confirm Win (+100 XP)'),
+                            child: const Text('Confirm Win'),
                           ),
                         if (bet.status == BetStatus.completed && !bet.rewardFulfilled)
                           ElevatedButton(

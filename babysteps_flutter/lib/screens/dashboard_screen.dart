@@ -20,7 +20,6 @@ class DashboardScreen extends StatelessWidget {
     final String today = todayISO();
     final List<TaskItem> todayTasks =
         state.tasks.where((TaskItem t) => t.dueDate == today).toList();
-    final int doneToday = todayTasks.where((TaskItem t) => t.completed).length;
 
     final List<Goal> myGoals =
         state.goals.where((Goal g) => g.owner == Owner.me).toList();
@@ -32,8 +31,6 @@ class DashboardScreen extends StatelessWidget {
         .toList();
 
     final bool connected = state.partner.status == PartnerStatus.connected;
-    final int myAvg = averageProgress(myGoals);
-    final XpLevelInfo lvl = xpLevel(state.xp);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -47,7 +44,7 @@ class DashboardScreen extends StatelessWidget {
                 height: 196,
                 width: double.infinity,
                 child: Image.asset(
-                  'assets/images/dashboard-banner.png',
+                  'assets/images/dashboard-banner.webp',
                   fit: BoxFit.cover,
                 ),
               ),
@@ -71,35 +68,15 @@ class DashboardScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(20),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: <Widget>[
-                      Text(
-                        'Little steps.\nBig dreams. Us.',
-                        style: AppTheme.hand(
-                          fontSize: 32,
-                          color: AppColors.purpleDeep,
-                          height: 1.0,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        connected
-                            ? '$doneToday of ${todayTasks.length} tasks done today · $myAvg% overall'
-                            : 'Your space, your pace — one step at a time.',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: withOpacityColor(AppColors.ink, 0.8),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: withOpacityColor(Colors.white, 0.9),
+                          color: withOpacityColor(Colors.white, 0.5),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
@@ -112,7 +89,7 @@ class DashboardScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              '${state.streak}d streak · Lv ${lvl.level} (${state.xp} XP)',
+                              '${state.streak} day streak',
                               style: const TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
@@ -120,6 +97,15 @@ class DashboardScreen extends StatelessWidget {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Little steps. Big dreams. Us.',
+                        style: AppTheme.hand(
+                          fontSize: 30,
+                          color: AppColors.purpleDeep,
+                          height: 1.0,
                         ),
                       ),
                     ],
@@ -161,27 +147,11 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               _QuickActionChip(
-                label: 'Calendar',
-                icon: Icons.calendar_month_rounded,
+                label: 'Partner',
+                icon: Icons.favorite_rounded,
                 bg: AppColors.lavSoft,
                 fg: AppColors.purpleDeep,
-                onTap: () => onNavigate('/calendar'),
-              ),
-              const SizedBox(width: 8),
-              _QuickActionChip(
-                label: 'Reviews',
-                icon: Icons.menu_book_rounded,
-                bg: AppColors.mineSoft,
-                fg: AppColors.mineDeep,
-                onTap: () => onNavigate('/reviews'),
-              ),
-              const SizedBox(width: 8),
-              _QuickActionChip(
-                label: 'Badges',
-                icon: Icons.military_tech_rounded,
-                bg: AppColors.herSoft,
-                fg: AppColors.herDeep,
-                onTap: () => onNavigate('/achievements'),
+                onTap: () => onNavigate('/partner'),
               ),
             ],
           ),
@@ -236,7 +206,8 @@ class DashboardScreen extends StatelessWidget {
                             t.completed
                                 ? Icons.check_circle_rounded
                                 : Icons.radio_button_unchecked_rounded,
-                            color: t.completed ? AppColors.us : AppColors.mutedFg,
+                            color:
+                                t.completed ? AppColors.us : AppColors.mutedFg,
                             size: 22,
                           ),
                           const SizedBox(width: 10),

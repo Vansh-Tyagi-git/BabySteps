@@ -68,28 +68,11 @@ const List<String> _monthsShort = <String>[
   'Dec',
 ];
 
-const List<String> _monthsLong = <String>[
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 String formatDate(String date, {bool includeYear = true}) {
   final DateTime d = parseDate(date);
   final String month = _monthsShort[d.month - 1];
   return includeYear ? '$month ${d.day}, ${d.year}' : '$month ${d.day}';
 }
-
-String formatMonthYear(DateTime d) => '${_monthsLong[d.month - 1]} ${d.year}';
 
 String formatDue(String date) {
   final int diff = daysUntil(date);
@@ -137,56 +120,11 @@ List<Goal> activeGoals(List<Goal> goals) {
   return goals.where((Goal g) => g.progress < 100).toList();
 }
 
-class XpLevelInfo {
-  const XpLevelInfo({
-    required this.level,
-    required this.intoLevel,
-    required this.perLevel,
-    required this.remaining,
-    required this.percent,
-  });
-
-  final int level;
-  final int intoLevel;
-  final int perLevel;
-  final int remaining;
-  final int percent;
-}
-
-XpLevelInfo xpLevel(int xp) {
-  const int perLevel = 500;
-  final int level = (xp ~/ perLevel) + 1;
-  final int intoLevel = xp % perLevel;
-  return XpLevelInfo(
-    level: level,
-    intoLevel: intoLevel,
-    perLevel: perLevel,
-    remaining: perLevel - intoLevel,
-    percent: ((intoLevel / perLevel) * 100).round(),
-  );
-}
-
 String initials(String name) {
   final List<String> parts =
       name.trim().split(RegExp(r'\s+')).where((String s) => s.isNotEmpty).toList();
   if (parts.isEmpty) return '?';
   return parts.take(2).map((String p) => p[0].toUpperCase()).join();
-}
-
-String weekStart([int offsetWeeks = 0]) {
-  final DateTime now = DateTime.now();
-  final int sundayOffset = now.weekday % 7;
-  final DateTime start =
-      DateTime(now.year, now.month, now.day - sundayOffset + offsetWeeks * 7);
-  return isoDate(start);
-}
-
-String weekLabel(String week) {
-  final String start = formatDate(week, includeYear: false);
-  final DateTime startDate = parseDate(week);
-  final String end =
-      formatDate(isoDate(DateTime(startDate.year, startDate.month, startDate.day + 6)), includeYear: false);
-  return '$start – $end';
 }
 
 String capitalize(String text) {

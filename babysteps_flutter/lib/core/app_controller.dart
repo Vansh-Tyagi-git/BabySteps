@@ -95,8 +95,6 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  int _levelOf(int xp) => (xp ~/ 500) + 1;
-
   AppData _withNotification(
     AppData s, {
     required String text,
@@ -115,98 +113,12 @@ class AppController extends ChangeNotifier {
     return s.copyWith(notifications: list.take(40).toList());
   }
 
-  bool _checkAchievement(String id, AppData s) {
-    switch (id) {
-      case 'ach_first_step':
-        return s.tasks.any((TaskItem t) => t.completed);
-      case 'ach_dream_chaser':
-        return s.goals.any((Goal g) => g.owner != Owner.partner);
-      case 'ach_consistency':
-        return s.streak >= 7;
-      case 'ach_teamwork':
-        return s.goals
-                .where((Goal g) => g.owner == Owner.shared)
-                .fold<int>(
-                    0,
-                    (int n, Goal g) =>
-                        n +
-                        g.updates.where((GoalUpdate u) => u.author == 'me').length) >=
-            3;
-      case 'ach_goal_crusher':
-        return s.goals.where((Goal g) => g.progress >= 100).length >= 5;
-      case 'ach_perfect_week':
-        return s.tasks.where((TaskItem t) => t.completed).length >= 8;
-      case 'ach_sunrise':
-        return s.tasks.where((TaskItem t) {
-              if (!t.completed || t.completedAt == null) return false;
-              final DateTime? dt = DateTime.tryParse(t.completedAt!);
-              return dt != null && dt.toLocal().hour < 9;
-            }).length >=
-            3;
-      case 'ach_bookworm':
-        return s.goals
-                .where((Goal g) => g.category == GoalCategory.hobbies && g.progress >= 100)
-                .length >=
-            2;
-      default:
-        return false;
-    }
-  }
-
   void _commit(AppData next, {String? toastMessage, bool isSuccess = false, bool celebrate = false}) {
-    final AppData prev = _state;
-    AppData working = next;
-    final List<Achievement> newlyUnlocked = <Achievement>[];
-
-    final List<Achievement> updatedAchievements = working.achievements.map((Achievement a) {
-      if (a.unlocked) return a;
-      if (_checkAchievement(a.id, working)) {
-        final String at = DateTime.now().toIso8601String();
-        final Achievement unlocked = a.copyWith(unlocked: true, unlockedAt: at);
-        newlyUnlocked.add(unlocked);
-        return unlocked;
-      }
-      return a;
-    }).toList();
-
-    if (newlyUnlocked.isNotEmpty) {
-      int bonusXp = 0;
-      working = working.copyWith(achievements: updatedAchievements);
-      for (final Achievement a in newlyUnlocked) {
-        bonusXp += a.xp;
-        working = _withNotification(
-          working,
-          text: 'You earned the “${a.title}” badge (+${a.xp} XP)',
-          kind: NotificationKind.achievement,
-          route: '/achievements',
-        );
-      }
-      working = working.copyWith(xp: working.xp + bonusXp);
-    }
-
-    final bool leveledUp = _levelOf(working.xp) > _levelOf(prev.xp);
-    _state = working;
-
-    if (newlyUnlocked.isNotEmpty) {
-      final Achievement first = newlyUnlocked.first;
-      _pendingToast = ToastEvent(
-        'Badge unlocked: ${first.title} (+${first.xp} XP)',
-        isSuccess: true,
-        celebrate: true,
-      );
-      _toastSeq += 1;
-    } else if (leveledUp) {
-      _pendingToast = ToastEvent(
-        'Level up! You reached level ${_levelOf(working.xp)}.',
-        isSuccess: true,
-        celebrate: true,
-      );
-      _toastSeq += 1;
-    } else if (toastMessage != null) {
+    _state = next;
+    if (toastMessage != null) {
       _pendingToast = ToastEvent(toastMessage, isSuccess: isSuccess, celebrate: celebrate);
       _toastSeq += 1;
     }
-
     notifyListeners();
     unawaited(_persist());
   }
@@ -465,11 +377,10 @@ class AppController extends ChangeNotifier {
       completedNow = progress >= 100 && g.progress < 100;
       return g.copyWith(milestones: milestones, progress: progress);
     }).toList();
-    final int xpGain = (checkedNow ? 10 : 0) + (completedNow ? 80 : 0);
     _commit(
-      _state.copyWith(goals: goals, xp: _state.xp + xpGain),
+      _state.copyWith(goals: goals),
       toastMessage: checkedNow
-          ? (completedNow ? 'Goal complete! +80 XP' : 'Milestone checked. +10 XP')
+          ? (completedNow ? 'Goal complete!' : 'Milestone checked!')
           : null,
       isSuccess: checkedNow,
       celebrate: completedNow,
@@ -509,8 +420,8 @@ class AppController extends ChangeNotifier {
       return g.copyWith(progress: clamped);
     }).toList();
     _commit(
-      _state.copyWith(goals: goals, xp: _state.xp + (completedNow ? 80 : 0)),
-      toastMessage: completedNow ? 'Dream completed! +80 XP' : null,
+      _state.copyWith(goals: goals),
+      toastMessage: completedNow ? 'Dream completed!' : null,
       isSuccess: completedNow,
       celebrate: completedNow,
     );
@@ -607,8 +518,8 @@ class AppController extends ChangeNotifier {
     }).toList();
     if (spawned != null) tasks.add(spawned!);
     _commit(
-      _state.copyWith(tasks: tasks, xp: _state.xp + (completedNow ? 15 : 0)),
-      toastMessage: completedNow ? 'Task done! +15 XP' : null,
+      _state.copyWith(tasks: tasks),
+      toastMessage: completedNow ? 'Task done!' : null,
       isSuccess: completedNow,
     );
   }
@@ -712,9 +623,9 @@ class AppController extends ChangeNotifier {
       );
     }).toList();
     _commit(
-      _state.copyWith(bets: bets, xp: _state.xp + (finished ? 100 : 0)),
+      _state.copyWith(bets: bets),
       toastMessage: finished
-          ? 'Challenge complete! +100 XP'
+          ? 'Challenge complete!'
           : 'Proof submitted for your partner to confirm.',
       isSuccess: true,
       celebrate: finished,
@@ -726,8 +637,8 @@ class AppController extends ChangeNotifier {
         .map((BetItem b) => b.id == id ? b.copyWith(status: BetStatus.completed) : b)
         .toList();
     _commit(
-      _state.copyWith(bets: bets, xp: _state.xp + 100),
-      toastMessage: 'Completion confirmed. Challenge won! +100 XP',
+      _state.copyWith(bets: bets),
+      toastMessage: 'Completion confirmed. Challenge won!',
       isSuccess: true,
       celebrate: true,
     );
@@ -750,39 +661,6 @@ class AppController extends ChangeNotifier {
         .map((BetItem b) => b.id == id ? b.copyWith(status: BetStatus.cancelled) : b)
         .toList();
     _commit(_state.copyWith(bets: bets), toastMessage: 'Challenge cancelled.');
-  }
-
-  // ── Calendar ──────────────────────────────────────────────
-
-  void addEvent({
-    required String title,
-    required String date,
-    String? time,
-    required CalendarEventType type,
-    String note = '',
-  }) {
-    final CalendarEvent ev = CalendarEvent(
-      id: uid('ev'),
-      title: title.trim(),
-      date: date,
-      time: (time != null && time.trim().isNotEmpty) ? time.trim() : null,
-      type: type,
-      note: note.trim(),
-    );
-    _commit(
-      _state.copyWith(events: <CalendarEvent>[..._state.events, ev]),
-      toastMessage: 'Added to your shared calendar.',
-      isSuccess: true,
-    );
-  }
-
-  void deleteEvent(String id) {
-    _commit(
-      _state.copyWith(
-        events: _state.events.where((CalendarEvent e) => e.id != id).toList(),
-      ),
-      toastMessage: 'Event removed.',
-    );
   }
 
   // ── Chat ──────────────────────────────────────────────────
@@ -857,194 +735,7 @@ class AppController extends ChangeNotifier {
     _commit(_state.copyWith(notifications: items), toastMessage: 'All caught up.');
   }
 
-  // ── Reviews ───────────────────────────────────────────────
-
-  void saveReview(ReviewAnswers answers, bool shared) {
-    final String week = weekStart(0);
-    final int idx = _state.reviews
-        .indexWhere((ReviewItem r) => r.author == 'me' && r.week == week);
-    if (idx >= 0) {
-      final List<ReviewItem> next = List<ReviewItem>.from(_state.reviews);
-      next[idx] = next[idx].copyWith(
-        answers: answers,
-        shared: shared,
-        createdAt: todayISO(),
-      );
-      _commit(
-        _state.copyWith(reviews: next),
-        toastMessage: shared
-            ? 'Review updated and shared with your partner.'
-            : 'Review updated privately.',
-        isSuccess: true,
-      );
-    } else {
-      final ReviewItem item = ReviewItem(
-        id: uid('rev'),
-        author: 'me',
-        week: week,
-        weekLabel: weekLabel(week),
-        answers: answers,
-        shared: shared,
-        createdAt: todayISO(),
-        reactions: const <ReviewReaction>[],
-        comments: const <ReviewComment>[],
-      );
-      _commit(
-        _state.copyWith(
-          xp: _state.xp + 30,
-          reviews: <ReviewItem>[..._state.reviews, item],
-        ),
-        toastMessage: shared
-            ? 'Review saved & shared! +30 XP'
-            : 'Review saved privately. +30 XP',
-        isSuccess: true,
-      );
-    }
-  }
-
-  void toggleReviewReaction(String reviewId, String emoji) {
-    final List<ReviewItem> reviews = _state.reviews.map((ReviewItem r) {
-      if (r.id != reviewId) return r;
-      final bool exists =
-          r.reactions.any((ReviewReaction x) => x.by == 'me' && x.emoji == emoji);
-      final List<ReviewReaction> next = exists
-          ? r.reactions
-              .where((ReviewReaction x) => !(x.by == 'me' && x.emoji == emoji))
-              .toList()
-          : <ReviewReaction>[...r.reactions, ReviewReaction(emoji: emoji, by: 'me')];
-      return r.copyWith(reactions: next);
-    }).toList();
-    _commit(_state.copyWith(reviews: reviews));
-  }
-
-  void addReviewComment(String reviewId, String text) {
-    final String clean = text.trim();
-    if (clean.isEmpty) return;
-    final List<ReviewItem> reviews = _state.reviews.map((ReviewItem r) {
-      if (r.id != reviewId) return r;
-      final ReviewComment c = ReviewComment(
-        id: uid('rc'),
-        author: 'me',
-        text: clean,
-        at: todayISO(),
-      );
-      return r.copyWith(comments: <ReviewComment>[...r.comments, c]);
-    }).toList();
-    _commit(
-      _state.copyWith(reviews: reviews),
-      toastMessage: 'Supportive note added.',
-      isSuccess: true,
-    );
-  }
-
-  // ── Little Things (Extras) ────────────────────────────────
-
-  void addDreamJar(String text, DreamJarCategory category) {
-    final String clean = text.trim();
-    if (clean.isEmpty) return;
-    final DreamJarItem item = DreamJarItem(
-      id: uid('dj'),
-      text: clean,
-      category: category,
-      addedBy: 'me',
-      at: todayISO(),
-    );
-    _commit(
-      _state.copyWith(dreamJar: <DreamJarItem>[item, ..._state.dreamJar]),
-      toastMessage: 'Dropped into the Dream Jar.',
-      isSuccess: true,
-    );
-  }
-
-  void removeDreamJar(String id) {
-    _commit(
-      _state.copyWith(
-        dreamJar: _state.dreamJar.where((DreamJarItem d) => d.id != id).toList(),
-      ),
-    );
-  }
-
-  void addLetter({
-    required String title,
-    required String body,
-    required LetterRecipient to,
-    required String unlockDate,
-  }) {
-    final FutureLetter letter = FutureLetter(
-      id: uid('lt'),
-      title: title.trim(),
-      body: body.trim(),
-      to: to,
-      unlockDate: unlockDate,
-      author: 'me',
-      createdAt: todayISO(),
-      opened: false,
-    );
-    _commit(
-      _state.copyWith(letters: <FutureLetter>[letter, ..._state.letters]),
-      toastMessage: 'Letter sealed and dated.',
-      isSuccess: true,
-    );
-  }
-
-  void openLetter(String id) {
-    final List<FutureLetter> letters = _state.letters
-        .map((FutureLetter l) => l.id == id ? l.copyWith(opened: true) : l)
-        .toList();
-    _commit(_state.copyWith(letters: letters));
-  }
-
-  void addPromise(String text) {
-    final String clean = text.trim();
-    if (clean.isEmpty) return;
-    final PromiseItem item = PromiseItem(
-      id: uid('pr'),
-      text: clean,
-      madeBy: 'me',
-      at: todayISO(),
-      kept: false,
-    );
-    _commit(
-      _state.copyWith(promises: <PromiseItem>[item, ..._state.promises]),
-      toastMessage: 'Promise added to the wall.',
-      isSuccess: true,
-    );
-  }
-
-  void togglePromiseKept(String id) {
-    final List<PromiseItem> items = _state.promises
-        .map((PromiseItem p) => p.id == id ? p.copyWith(kept: !p.kept) : p)
-        .toList();
-    _commit(_state.copyWith(promises: items));
-  }
-
-  void addMemory({
-    required String title,
-    required String note,
-    required String date,
-  }) {
-    final MemoryItem item = MemoryItem(
-      id: uid('mem'),
-      title: title.trim(),
-      note: note.trim(),
-      date: date,
-      image: null,
-      createdBy: 'me',
-    );
-    _commit(
-      _state.copyWith(memories: <MemoryItem>[item, ..._state.memories]),
-      toastMessage: 'Memory saved to Memory Lane.',
-      isSuccess: true,
-    );
-  }
-
-  void removeMemory(String id) {
-    _commit(
-      _state.copyWith(
-        memories: _state.memories.where((MemoryItem m) => m.id != id).toList(),
-      ),
-    );
-  }
+  // ── Encouragements ────────────────────────────────────────
 
   void sendEncouragement(String text, {String emoji = '❤️'}) {
     final String clean = text.trim();
@@ -1057,10 +748,9 @@ class AppController extends ChangeNotifier {
     );
     _commit(
       _state.copyWith(
-        xp: _state.xp + 5,
         encouragements: <Encouragement>[item, ..._state.encouragements].take(30).toList(),
       ),
-      toastMessage: 'Cheer sent! +5 XP',
+      toastMessage: 'Cheer sent!',
       isSuccess: true,
     );
   }

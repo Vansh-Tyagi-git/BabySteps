@@ -173,7 +173,7 @@ class _TasksScreenState extends State<TasksScreen> {
         PageHeader(
           eyebrow: 'My Tasks',
           title: 'Tiny wins for today',
-          subtitle: 'Every finished task earns +15 XP and plants a flower in your garden.',
+          subtitle: 'Check off one small step at a time.',
           trailing: IconButton.filled(
             onPressed: () => _openAddTask(context),
             icon: const Icon(Icons.add_rounded),

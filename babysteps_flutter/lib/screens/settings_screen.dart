@@ -164,14 +164,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                activeTrackColor: AppColors.usBar,
-                title: const Text('Share achievements'),
-                value: settings.shareAchievements,
-                onChanged: (bool v) =>
-                    ctrl.updateSettings(settings.copyWith(shareAchievements: v)),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
                 activeTrackColor: AppColors.her,
                 title: const Text('In-app notifications'),
                 value: settings.inAppNotifications,

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -21,8 +22,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   // 'landing' | 'login' | 'signup'
   String _mode = 'landing';
   final TextEditingController _nameCtrl = TextEditingController();
-  final TextEditingController _emailCtrl = TextEditingController(text: demoEmail);
-  final TextEditingController _passCtrl = TextEditingController(text: demoPassword);
+  final TextEditingController _emailCtrl =
+      TextEditingController(text: demoEmail);
+  final TextEditingController _passCtrl =
+      TextEditingController(text: demoPassword);
   String? _error;
 
   @override
@@ -59,10 +62,55 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
+  Future<void> _handleWelcomeBack() async {
+    if (_mode != 'landing') {
+      setState(() {
+        _mode = 'landing';
+        _error = null;
+      });
+      return;
+    }
+    final bool? shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        backgroundColor: AppColors.cream,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: const Text(
+          'Confirm leaving',
+          style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.ink),
+        ),
+        content: const Text(
+          'Are you sure you want to leave babysteps.?',
+          style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.mutedFg),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Stay'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLeave == true) {
+      await SystemNavigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return DreamCanvas(
-      child: Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? _) {
+        if (!didPop) {
+          _handleWelcomeBack();
+        }
+      },
+      child: DreamCanvas(
+        child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: SingleChildScrollView(
@@ -93,54 +141,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         AspectRatio(
                           aspectRatio: 16 / 11,
                           child: Image.asset(
-                            'assets/images/hero-couple.png',
+                            'assets/images/hero-couple.webp',
                             fit: BoxFit.cover,
-                          ),
-                        ),
-                        Positioned(
-                          left: 14,
-                          bottom: 14,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: withOpacityColor(Colors.white, 0.9),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: const Text(
-                              'Your dreams. My dreams. Us.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.purpleDeep,
-                              ),
-                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  Text(
-                    'Little steps. Big dreams. Us.',
-                    style: AppTheme.hand(fontSize: 40, color: AppColors.purpleDeep),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'A cosy little space for two people to chase personal goals, build shared dreams, keep daily habits, and cheer each other on.',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.mutedFg,
-                      height: 1.45,
-                    ),
-                  ),
                   const SizedBox(height: 20),
                   ElevatedButton.icon(
                     onPressed: _doDemo,
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('Explore Demo (Vansh & Shona)'),
                   ),
                   const SizedBox(height: 10),
@@ -170,36 +180,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     ],
                   ),
                   const SizedBox(height: 24),
-                  const _FeatureTile(
-                    icon: Icons.favorite_rounded,
-                    tint: AppColors.herSoft,
-                    fg: AppColors.herDeep,
-                    title: 'Two spaces & one shared universe',
-                    subtitle: 'Keep personal dreams private or share them with your partner.',
-                  ),
-                  const SizedBox(height: 10),
-                  const _FeatureTile(
-                    icon: Icons.emoji_events_rounded,
-                    tint: AppColors.mineSoft,
-                    fg: AppColors.mineDeep,
-                    title: 'Bet Arena & gentle streaks',
-                    subtitle: 'Friendly challenges with fun rewards and XP badges.',
-                  ),
-                  const SizedBox(height: 10),
-                  const _FeatureTile(
-                    icon: Icons.card_giftcard_rounded,
-                    tint: AppColors.usSoft,
-                    fg: AppColors.usDeep,
-                    title: 'Little Things extras',
-                    subtitle: 'Dream Jar, Future Letters, Promise Wall, Focus timer & Garden.',
-                  ),
                 ] else ...<Widget>[
                   ClipRRect(
                     borderRadius: BorderRadius.circular(24),
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
                       child: Image.asset(
-                        'assets/images/login-sunset.png',
+                        'assets/images/login-sunset.webp',
                         fit: BoxFit.cover,
                       ),
                     ),
@@ -211,7 +198,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         Text(
-                          _mode == 'login' ? 'Welcome back' : 'Start your little space',
+                          _mode == 'login'
+                              ? 'Welcome back'
+                              : 'Start your little space',
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -271,7 +260,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         const SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: _mode == 'login' ? _doLogin : _doSignup,
-                          child: Text(_mode == 'login' ? 'Sign in' : 'Create account'),
+                          child: Text(
+                              _mode == 'login' ? 'Sign in' : 'Create account'),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
@@ -287,68 +277,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _FeatureTile extends StatelessWidget {
-  const _FeatureTile({
-    required this.icon,
-    required this.tint,
-    required this.fg,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final Color tint;
-  final Color fg;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return SoftCard(
-      radius: 20,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: <Widget>[
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: tint,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: fg, size: 22),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.ink,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.mutedFg,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    ),
     );
   }
 }
@@ -496,7 +425,8 @@ class _ConnectPartnerScreenState extends State<ConnectPartnerScreen> {
                               label: Text(partnerPronounLabel(p)),
                               selected: _pronouns == p,
                               onSelected: (bool sel) => setState(
-                                () => _pronouns = sel ? p : PartnerPronouns.none,
+                                () =>
+                                    _pronouns = sel ? p : PartnerPronouns.none,
                               ),
                             );
                           }).toList(),

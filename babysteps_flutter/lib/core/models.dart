@@ -25,15 +25,7 @@ enum TaskRecurring { none, daily, weekly }
 
 enum BetStatus { pending, active, completed, declined, negotiating, cancelled }
 
-enum CalendarEventType { mine, partner, shared, date, task }
-
-enum NotificationKind { goal, invite, message, deadline, bet, achievement, shared }
-
-enum AchievementIcon { footprints, sparkles, flame, heart, trophy, star, sun, book }
-
-enum DreamJarCategory { date, travel, dream, someday }
-
-enum LetterRecipient { us, partner, myself }
+enum NotificationKind { goal, invite, message, deadline, bet, shared }
 
 enum PartnerStatus { none, pending, connected }
 
@@ -107,27 +99,6 @@ const Map<GoalCategory, CategoryMeta> categoryMetaMap = <GoalCategory, CategoryM
     fg: AppColors.purple,
   ),
 };
-
-IconData achievementIconData(AchievementIcon icon) {
-  switch (icon) {
-    case AchievementIcon.footprints:
-      return Icons.directions_walk_rounded;
-    case AchievementIcon.sparkles:
-      return Icons.auto_awesome_rounded;
-    case AchievementIcon.flame:
-      return Icons.local_fire_department_rounded;
-    case AchievementIcon.heart:
-      return Icons.favorite_rounded;
-    case AchievementIcon.trophy:
-      return Icons.emoji_events_rounded;
-    case AchievementIcon.star:
-      return Icons.star_rounded;
-    case AchievementIcon.sun:
-      return Icons.wb_sunny_rounded;
-    case AchievementIcon.book:
-      return Icons.menu_book_rounded;
-  }
-}
 
 T _enumByName<T extends Enum>(List<T> values, String? name, T fallback) {
   if (name == null) return fallback;
@@ -492,43 +463,6 @@ class BetItem {
       );
 }
 
-class CalendarEvent {
-  const CalendarEvent({
-    required this.id,
-    required this.title,
-    required this.date,
-    required this.time,
-    required this.type,
-    required this.note,
-  });
-
-  final String id;
-  final String title;
-  final String date;
-  final String? time;
-  final CalendarEventType type;
-  final String note;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'date': date,
-        'time': time,
-        'type': type.name,
-        'note': note,
-      };
-
-  factory CalendarEvent.fromJson(Map<String, dynamic> json) => CalendarEvent(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        date: json['date'] as String? ?? '',
-        time: json['time'] as String?,
-        type: _enumByName(
-            CalendarEventType.values, json['type'] as String?, CalendarEventType.shared),
-        note: json['note'] as String? ?? '',
-      );
-}
-
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -617,378 +551,6 @@ class AppNotification {
         at: json['at'] as String? ?? DateTime.now().toIso8601String(),
         read: json['read'] as bool? ?? false,
         route: json['route'] as String? ?? '/dashboard',
-      );
-}
-
-class Achievement {
-  const Achievement({
-    required this.id,
-    required this.title,
-    required this.description,
-    required this.icon,
-    required this.xp,
-    required this.unlocked,
-    required this.unlockedAt,
-  });
-
-  final String id;
-  final String title;
-  final String description;
-  final AchievementIcon icon;
-  final int xp;
-  final bool unlocked;
-  final String? unlockedAt;
-
-  Achievement copyWith({bool? unlocked, Object? unlockedAt = _sentinel}) =>
-      Achievement(
-        id: id,
-        title: title,
-        description: description,
-        icon: icon,
-        xp: xp,
-        unlocked: unlocked ?? this.unlocked,
-        unlockedAt:
-            unlockedAt == _sentinel ? this.unlockedAt : unlockedAt as String?,
-      );
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'description': description,
-        'icon': icon.name,
-        'xp': xp,
-        'unlocked': unlocked,
-        'unlockedAt': unlockedAt,
-      };
-
-  factory Achievement.fromJson(Map<String, dynamic> json) => Achievement(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        description: json['description'] as String? ?? '',
-        icon: _enumByName(
-            AchievementIcon.values, json['icon'] as String?, AchievementIcon.star),
-        xp: (json['xp'] as num?)?.round() ?? 50,
-        unlocked: json['unlocked'] as bool? ?? false,
-        unlockedAt: json['unlockedAt'] as String?,
-      );
-}
-
-class ReviewAnswers {
-  const ReviewAnswers({
-    required this.accomplished,
-    required this.challenged,
-    required this.proud,
-    required this.improve,
-    required this.support,
-  });
-
-  final String accomplished;
-  final String challenged;
-  final String proud;
-  final String improve;
-  final String support;
-
-  static const ReviewAnswers empty = ReviewAnswers(
-    accomplished: '',
-    challenged: '',
-    proud: '',
-    improve: '',
-    support: '',
-  );
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'accomplished': accomplished,
-        'challenged': challenged,
-        'proud': proud,
-        'improve': improve,
-        'support': support,
-      };
-
-  factory ReviewAnswers.fromJson(Map<String, dynamic> json) => ReviewAnswers(
-        accomplished: json['accomplished'] as String? ?? '',
-        challenged: json['challenged'] as String? ?? '',
-        proud: json['proud'] as String? ?? '',
-        improve: json['improve'] as String? ?? '',
-        support: json['support'] as String? ?? '',
-      );
-}
-
-class ReviewReaction {
-  const ReviewReaction({required this.emoji, required this.by});
-
-  final String emoji;
-  final String by; // 'me' | 'partner'
-
-  Map<String, dynamic> toJson() => <String, dynamic>{'emoji': emoji, 'by': by};
-
-  factory ReviewReaction.fromJson(Map<String, dynamic> json) => ReviewReaction(
-        emoji: json['emoji'] as String? ?? '❤️',
-        by: json['by'] as String? ?? 'me',
-      );
-}
-
-class ReviewComment {
-  const ReviewComment({
-    required this.id,
-    required this.author,
-    required this.text,
-    required this.at,
-  });
-
-  final String id;
-  final String author; // 'me' | 'partner'
-  final String text;
-  final String at;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'author': author,
-        'text': text,
-        'at': at,
-      };
-
-  factory ReviewComment.fromJson(Map<String, dynamic> json) => ReviewComment(
-        id: json['id'] as String? ?? '',
-        author: json['author'] as String? ?? 'me',
-        text: json['text'] as String? ?? '',
-        at: json['at'] as String? ?? '',
-      );
-}
-
-class ReviewItem {
-  const ReviewItem({
-    required this.id,
-    required this.author,
-    required this.week,
-    required this.weekLabel,
-    required this.answers,
-    required this.shared,
-    required this.createdAt,
-    required this.reactions,
-    required this.comments,
-  });
-
-  final String id;
-  final String author;
-  final String week;
-  final String weekLabel;
-  final ReviewAnswers answers;
-  final bool shared;
-  final String createdAt;
-  final List<ReviewReaction> reactions;
-  final List<ReviewComment> comments;
-
-  ReviewItem copyWith({
-    ReviewAnswers? answers,
-    bool? shared,
-    String? createdAt,
-    List<ReviewReaction>? reactions,
-    List<ReviewComment>? comments,
-  }) =>
-      ReviewItem(
-        id: id,
-        author: author,
-        week: week,
-        weekLabel: weekLabel,
-        answers: answers ?? this.answers,
-        shared: shared ?? this.shared,
-        createdAt: createdAt ?? this.createdAt,
-        reactions: reactions ?? this.reactions,
-        comments: comments ?? this.comments,
-      );
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'author': author,
-        'week': week,
-        'weekLabel': weekLabel,
-        'answers': answers.toJson(),
-        'shared': shared,
-        'createdAt': createdAt,
-        'reactions': reactions.map((ReviewReaction r) => r.toJson()).toList(),
-        'comments': comments.map((ReviewComment c) => c.toJson()).toList(),
-      };
-
-  factory ReviewItem.fromJson(Map<String, dynamic> json) => ReviewItem(
-        id: json['id'] as String? ?? '',
-        author: json['author'] as String? ?? 'me',
-        week: json['week'] as String? ?? '',
-        weekLabel: json['weekLabel'] as String? ?? '',
-        answers: ReviewAnswers.fromJson(
-            json['answers'] as Map<String, dynamic>? ?? <String, dynamic>{}),
-        shared: json['shared'] as bool? ?? true,
-        createdAt: json['createdAt'] as String? ?? '',
-        reactions: (json['reactions'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => ReviewReaction.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        comments: (json['comments'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => ReviewComment.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
-}
-
-class DreamJarItem {
-  const DreamJarItem({
-    required this.id,
-    required this.text,
-    required this.category,
-    required this.addedBy,
-    required this.at,
-  });
-
-  final String id;
-  final String text;
-  final DreamJarCategory category;
-  final String addedBy;
-  final String at;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'text': text,
-        'category': category.name,
-        'addedBy': addedBy,
-        'at': at,
-      };
-
-  factory DreamJarItem.fromJson(Map<String, dynamic> json) => DreamJarItem(
-        id: json['id'] as String? ?? '',
-        text: json['text'] as String? ?? '',
-        category: _enumByName(DreamJarCategory.values,
-            json['category'] as String?, DreamJarCategory.dream),
-        addedBy: json['addedBy'] as String? ?? 'me',
-        at: json['at'] as String? ?? '',
-      );
-}
-
-class FutureLetter {
-  const FutureLetter({
-    required this.id,
-    required this.title,
-    required this.body,
-    required this.to,
-    required this.unlockDate,
-    required this.author,
-    required this.createdAt,
-    required this.opened,
-  });
-
-  final String id;
-  final String title;
-  final String body;
-  final LetterRecipient to;
-  final String unlockDate;
-  final String author;
-  final String createdAt;
-  final bool opened;
-
-  FutureLetter copyWith({bool? opened}) => FutureLetter(
-        id: id,
-        title: title,
-        body: body,
-        to: to,
-        unlockDate: unlockDate,
-        author: author,
-        createdAt: createdAt,
-        opened: opened ?? this.opened,
-      );
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'body': body,
-        'to': to.name,
-        'unlockDate': unlockDate,
-        'author': author,
-        'createdAt': createdAt,
-        'opened': opened,
-      };
-
-  factory FutureLetter.fromJson(Map<String, dynamic> json) => FutureLetter(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        body: json['body'] as String? ?? '',
-        to: _enumByName(
-            LetterRecipient.values, json['to'] as String?, LetterRecipient.us),
-        unlockDate: json['unlockDate'] as String? ?? '',
-        author: json['author'] as String? ?? 'me',
-        createdAt: json['createdAt'] as String? ?? '',
-        opened: json['opened'] as bool? ?? false,
-      );
-}
-
-class PromiseItem {
-  const PromiseItem({
-    required this.id,
-    required this.text,
-    required this.madeBy,
-    required this.at,
-    required this.kept,
-  });
-
-  final String id;
-  final String text;
-  final String madeBy;
-  final String at;
-  final bool kept;
-
-  PromiseItem copyWith({bool? kept}) => PromiseItem(
-        id: id,
-        text: text,
-        madeBy: madeBy,
-        at: at,
-        kept: kept ?? this.kept,
-      );
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'text': text,
-        'madeBy': madeBy,
-        'at': at,
-        'kept': kept,
-      };
-
-  factory PromiseItem.fromJson(Map<String, dynamic> json) => PromiseItem(
-        id: json['id'] as String? ?? '',
-        text: json['text'] as String? ?? '',
-        madeBy: json['madeBy'] as String? ?? 'me',
-        at: json['at'] as String? ?? '',
-        kept: json['kept'] as bool? ?? false,
-      );
-}
-
-class MemoryItem {
-  const MemoryItem({
-    required this.id,
-    required this.title,
-    required this.note,
-    required this.date,
-    required this.image,
-    required this.createdBy,
-  });
-
-  final String id;
-  final String title;
-  final String note;
-  final String date;
-  final String? image;
-  final String createdBy;
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'note': note,
-        'date': date,
-        'image': image,
-        'createdBy': createdBy,
-      };
-
-  factory MemoryItem.fromJson(Map<String, dynamic> json) => MemoryItem(
-        id: json['id'] as String? ?? '',
-        title: json['title'] as String? ?? '',
-        note: json['note'] as String? ?? '',
-        date: json['date'] as String? ?? '',
-        image: json['image'] as String?,
-        createdBy: json['createdBy'] as String? ?? 'me',
       );
 }
 
@@ -1138,7 +700,6 @@ class AppSettings {
     required this.defaultVisibility,
     required this.shareGoals,
     required this.shareProgress,
-    required this.shareAchievements,
     required this.shareTasks,
     required this.emailNotifications,
     required this.inAppNotifications,
@@ -1148,7 +709,6 @@ class AppSettings {
   final VisibilityMode defaultVisibility;
   final bool shareGoals;
   final bool shareProgress;
-  final bool shareAchievements;
   final bool shareTasks;
   final bool emailNotifications;
   final bool inAppNotifications;
@@ -1158,7 +718,6 @@ class AppSettings {
     defaultVisibility: VisibilityMode.private,
     shareGoals: true,
     shareProgress: true,
-    shareAchievements: true,
     shareTasks: false,
     emailNotifications: true,
     inAppNotifications: true,
@@ -1169,7 +728,6 @@ class AppSettings {
     VisibilityMode? defaultVisibility,
     bool? shareGoals,
     bool? shareProgress,
-    bool? shareAchievements,
     bool? shareTasks,
     bool? emailNotifications,
     bool? inAppNotifications,
@@ -1179,7 +737,6 @@ class AppSettings {
         defaultVisibility: defaultVisibility ?? this.defaultVisibility,
         shareGoals: shareGoals ?? this.shareGoals,
         shareProgress: shareProgress ?? this.shareProgress,
-        shareAchievements: shareAchievements ?? this.shareAchievements,
         shareTasks: shareTasks ?? this.shareTasks,
         emailNotifications: emailNotifications ?? this.emailNotifications,
         inAppNotifications: inAppNotifications ?? this.inAppNotifications,
@@ -1190,7 +747,6 @@ class AppSettings {
         'defaultVisibility': defaultVisibility.name,
         'shareGoals': shareGoals,
         'shareProgress': shareProgress,
-        'shareAchievements': shareAchievements,
         'shareTasks': shareTasks,
         'emailNotifications': emailNotifications,
         'inAppNotifications': inAppNotifications,
@@ -1202,7 +758,6 @@ class AppSettings {
             json['defaultVisibility'] as String?, VisibilityMode.private),
         shareGoals: json['shareGoals'] as bool? ?? true,
         shareProgress: json['shareProgress'] as bool? ?? true,
-        shareAchievements: json['shareAchievements'] as bool? ?? true,
         shareTasks: json['shareTasks'] as bool? ?? false,
         emailNotifications: json['emailNotifications'] as bool? ?? true,
         inAppNotifications: json['inAppNotifications'] as bool? ?? true,
@@ -1217,20 +772,12 @@ class AppData {
     required this.isDemo,
     required this.profile,
     required this.partner,
-    required this.xp,
     required this.streak,
     required this.goals,
     required this.tasks,
     required this.bets,
-    required this.events,
     required this.messages,
     required this.notifications,
-    required this.achievements,
-    required this.reviews,
-    required this.dreamJar,
-    required this.letters,
-    required this.promises,
-    required this.memories,
     required this.encouragements,
     required this.settings,
   });
@@ -1240,20 +787,12 @@ class AppData {
   final bool isDemo;
   final UserProfile profile;
   final PartnerState partner;
-  final int xp;
   final int streak;
   final List<Goal> goals;
   final List<TaskItem> tasks;
   final List<BetItem> bets;
-  final List<CalendarEvent> events;
   final List<ChatMessage> messages;
   final List<AppNotification> notifications;
-  final List<Achievement> achievements;
-  final List<ReviewItem> reviews;
-  final List<DreamJarItem> dreamJar;
-  final List<FutureLetter> letters;
-  final List<PromiseItem> promises;
-  final List<MemoryItem> memories;
   final List<Encouragement> encouragements;
   final AppSettings settings;
 
@@ -1262,20 +801,12 @@ class AppData {
     bool? isDemo,
     UserProfile? profile,
     PartnerState? partner,
-    int? xp,
     int? streak,
     List<Goal>? goals,
     List<TaskItem>? tasks,
     List<BetItem>? bets,
-    List<CalendarEvent>? events,
     List<ChatMessage>? messages,
     List<AppNotification>? notifications,
-    List<Achievement>? achievements,
-    List<ReviewItem>? reviews,
-    List<DreamJarItem>? dreamJar,
-    List<FutureLetter>? letters,
-    List<PromiseItem>? promises,
-    List<MemoryItem>? memories,
     List<Encouragement>? encouragements,
     AppSettings? settings,
   }) =>
@@ -1286,20 +817,12 @@ class AppData {
         isDemo: isDemo ?? this.isDemo,
         profile: profile ?? this.profile,
         partner: partner ?? this.partner,
-        xp: xp ?? this.xp,
         streak: streak ?? this.streak,
         goals: goals ?? this.goals,
         tasks: tasks ?? this.tasks,
         bets: bets ?? this.bets,
-        events: events ?? this.events,
         messages: messages ?? this.messages,
         notifications: notifications ?? this.notifications,
-        achievements: achievements ?? this.achievements,
-        reviews: reviews ?? this.reviews,
-        dreamJar: dreamJar ?? this.dreamJar,
-        letters: letters ?? this.letters,
-        promises: promises ?? this.promises,
-        memories: memories ?? this.memories,
         encouragements: encouragements ?? this.encouragements,
         settings: settings ?? this.settings,
       );
@@ -1310,20 +833,12 @@ class AppData {
         'isDemo': isDemo,
         'profile': profile.toJson(),
         'partner': partner.toJson(),
-        'xp': xp,
         'streak': streak,
         'goals': goals.map((Goal g) => g.toJson()).toList(),
         'tasks': tasks.map((TaskItem t) => t.toJson()).toList(),
         'bets': bets.map((BetItem b) => b.toJson()).toList(),
-        'events': events.map((CalendarEvent e) => e.toJson()).toList(),
         'messages': messages.map((ChatMessage m) => m.toJson()).toList(),
         'notifications': notifications.map((AppNotification n) => n.toJson()).toList(),
-        'achievements': achievements.map((Achievement a) => a.toJson()).toList(),
-        'reviews': reviews.map((ReviewItem r) => r.toJson()).toList(),
-        'dreamJar': dreamJar.map((DreamJarItem d) => d.toJson()).toList(),
-        'letters': letters.map((FutureLetter l) => l.toJson()).toList(),
-        'promises': promises.map((PromiseItem p) => p.toJson()).toList(),
-        'memories': memories.map((MemoryItem m) => m.toJson()).toList(),
         'encouragements': encouragements.map((Encouragement e) => e.toJson()).toList(),
         'settings': settings.toJson(),
       };
@@ -1336,7 +851,6 @@ class AppData {
             json['profile'] as Map<String, dynamic>? ?? <String, dynamic>{}),
         partner: PartnerState.fromJson(
             json['partner'] as Map<String, dynamic>? ?? <String, dynamic>{}),
-        xp: (json['xp'] as num?)?.round() ?? 0,
         streak: (json['streak'] as num?)?.round() ?? 0,
         goals: (json['goals'] as List<dynamic>? ?? <dynamic>[])
             .map((dynamic e) => Goal.fromJson(e as Map<String, dynamic>))
@@ -1347,32 +861,11 @@ class AppData {
         bets: (json['bets'] as List<dynamic>? ?? <dynamic>[])
             .map((dynamic e) => BetItem.fromJson(e as Map<String, dynamic>))
             .toList(),
-        events: (json['events'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => CalendarEvent.fromJson(e as Map<String, dynamic>))
-            .toList(),
         messages: (json['messages'] as List<dynamic>? ?? <dynamic>[])
             .map((dynamic e) => ChatMessage.fromJson(e as Map<String, dynamic>))
             .toList(),
         notifications: (json['notifications'] as List<dynamic>? ?? <dynamic>[])
             .map((dynamic e) => AppNotification.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        achievements: (json['achievements'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => Achievement.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        reviews: (json['reviews'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => ReviewItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        dreamJar: (json['dreamJar'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => DreamJarItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        letters: (json['letters'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => FutureLetter.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        promises: (json['promises'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => PromiseItem.fromJson(e as Map<String, dynamic>))
-            .toList(),
-        memories: (json['memories'] as List<dynamic>? ?? <dynamic>[])
-            .map((dynamic e) => MemoryItem.fromJson(e as Map<String, dynamic>))
             .toList(),
         encouragements: (json['encouragements'] as List<dynamic>? ?? <dynamic>[])
             .map((dynamic e) => Encouragement.fromJson(e as Map<String, dynamic>))

@@ -12,14 +12,14 @@ const PartnerState demoPartner = PartnerState(
   nickname: 'Shona',
   name: 'Shona',
   pronouns: PartnerPronouns.none,
-  avatar: 'assets/images/avatar-shona.png',
+  avatar: 'assets/images/avatar-shona.webp',
   invitedAt: null,
 );
 
 const UserProfile demoProfile = UserProfile(
   name: 'Vansh',
   email: demoEmail,
-  avatar: 'assets/images/avatar-vansh.png',
+  avatar: 'assets/images/avatar-vansh.webp',
   nickname: 'Vansh',
 );
 
@@ -55,83 +55,6 @@ Goal _buildGoal({
     createdAt: addDays(createdAtInDays),
     updates: updates,
   );
-}
-
-List<Achievement> _baseAchievements({required bool seeded}) {
-  return <Achievement>[
-    Achievement(
-      id: 'ach_first_step',
-      title: 'First Step',
-      description: 'Complete your very first daily task',
-      icon: AchievementIcon.footprints,
-      xp: 50,
-      unlocked: seeded,
-      unlockedAt: seeded ? addDays(-40) : null,
-    ),
-    Achievement(
-      id: 'ach_dream_chaser',
-      title: 'Dream Chaser',
-      description: 'Write down your first dream goal',
-      icon: AchievementIcon.sparkles,
-      xp: 50,
-      unlocked: seeded,
-      unlockedAt: seeded ? addDays(-38) : null,
-    ),
-    Achievement(
-      id: 'ach_consistency',
-      title: 'Consistency Champion',
-      description: 'Keep a 7-day streak alive',
-      icon: AchievementIcon.flame,
-      xp: 100,
-      unlocked: seeded,
-      unlockedAt: seeded ? addDays(-3) : null,
-    ),
-    Achievement(
-      id: 'ach_teamwork',
-      title: 'Teamwork Star',
-      description: 'Contribute to three shared goals',
-      icon: AchievementIcon.heart,
-      xp: 100,
-      unlocked: seeded,
-      unlockedAt: seeded ? addDays(-10) : null,
-    ),
-    const Achievement(
-      id: 'ach_goal_crusher',
-      title: 'Goal Crusher',
-      description: 'Complete five goals together',
-      icon: AchievementIcon.trophy,
-      xp: 200,
-      unlocked: false,
-      unlockedAt: null,
-    ),
-    const Achievement(
-      id: 'ach_perfect_week',
-      title: 'Perfect Week',
-      description: 'Finish every task you planned for a week',
-      icon: AchievementIcon.star,
-      xp: 150,
-      unlocked: false,
-      unlockedAt: null,
-    ),
-    const Achievement(
-      id: 'ach_sunrise',
-      title: 'Sunrise Club',
-      description: 'Finish ten tasks before 9am',
-      icon: AchievementIcon.sun,
-      xp: 80,
-      unlocked: false,
-      unlockedAt: null,
-    ),
-    const Achievement(
-      id: 'ach_bookworm',
-      title: 'Bookworm',
-      description: 'Finish four books in one month',
-      icon: AchievementIcon.book,
-      xp: 80,
-      unlocked: false,
-      unlockedAt: null,
-    ),
-  ];
 }
 
 List<Goal> buildDemoGoals() {
@@ -189,7 +112,8 @@ List<Goal> buildDemoGoals() {
     _buildGoal(
       owner: Owner.me,
       title: 'Read 12 Books This Year',
-      description: 'One book a month — fiction, essays and a little philosophy.',
+      description:
+          'One book a month — fiction, essays and a little philosophy.',
       category: GoalCategory.hobbies,
       deadlineInDays: -10,
       priority: Priority.medium,
@@ -224,7 +148,8 @@ List<Goal> buildDemoGoals() {
     _buildGoal(
       owner: Owner.partner,
       title: 'Complete B.Sc. Semester 1',
-      description: 'Physics, chemistry and lots of late-night revision with chai.',
+      description:
+          'Physics, chemistry and lots of late-night revision with chai.',
       category: GoalCategory.education,
       deadlineInDays: 37,
       priority: Priority.high,
@@ -237,7 +162,8 @@ List<Goal> buildDemoGoals() {
         _ms('Lab records'),
         _ms('Final exams'),
       ],
-      notes: 'Final exams start mid-February. Electromagnetism is the tricky bit.',
+      notes:
+          'Final exams start mid-February. Electromagnetism is the tricky bit.',
       updates: <GoalUpdate>[
         GoalUpdate(
           id: 'gu_3',
@@ -256,7 +182,8 @@ List<Goal> buildDemoGoals() {
     _buildGoal(
       owner: Owner.partner,
       title: 'Hit 60 kg at the gym',
-      description: 'Stronger, not just heavier. Four workouts a week and good food.',
+      description:
+          'Stronger, not just heavier. Four workouts a week and good food.',
       category: GoalCategory.fitness,
       deadlineInDays: -5,
       priority: Priority.medium,
@@ -347,7 +274,8 @@ List<Goal> buildDemoGoals() {
     _buildGoal(
       owner: Owner.shared,
       title: 'Buy Our Dream Home',
-      description: 'A small place with big windows, a reading nook and room for a cat.',
+      description:
+          'A small place with big windows, a reading nook and room for a cat.',
       category: GoalCategory.finance,
       deadlineInDays: 1460,
       priority: Priority.high,
@@ -363,7 +291,8 @@ List<Goal> buildDemoGoals() {
     _buildGoal(
       owner: Owner.shared,
       title: 'Save for Our First Anniversary',
-      description: 'A little fund for a weekend away and a dinner we will remember.',
+      description:
+          'A little fund for a weekend away and a dinner we will remember.',
       category: GoalCategory.finance,
       deadlineInDays: 40,
       priority: Priority.medium,
@@ -387,7 +316,8 @@ List<Goal> buildDemoGoals() {
     _buildGoal(
       owner: Owner.shared,
       title: 'Build Our Future',
-      description: 'A shared three-year vision for work, city and the life we want.',
+      description:
+          'A shared three-year vision for work, city and the life we want.',
       category: GoalCategory.personal,
       deadlineInDays: 1095,
       priority: Priority.medium,
@@ -542,7 +472,8 @@ List<BetItem> buildDemoBets() {
     BetItem(
       id: 'bet_2',
       title: 'No phone after 11pm for a week',
-      description: 'Lights out, phone away. Let us see if you can last seven nights.',
+      description:
+          'Lights out, phone away. Let us see if you can last seven nights.',
       challenger: 'partner',
       target: 'me',
       deadline: addDays(12),
@@ -603,67 +534,6 @@ List<BetItem> buildDemoBets() {
       status: BetStatus.completed,
       createdAt: addDays(-30),
       rewardFulfilled: false,
-    ),
-  ];
-}
-
-List<CalendarEvent> buildDemoEvents() {
-  return <CalendarEvent>[
-    CalendarEvent(
-      id: 'ev_1',
-      title: 'Our anniversary',
-      date: addDays(18),
-      time: null,
-      type: CalendarEventType.date,
-      note: 'Two years of little steps.',
-    ),
-    CalendarEvent(
-      id: 'ev_2',
-      title: 'Date night — rooftop dinner',
-      date: addDays(2),
-      time: '19:00',
-      type: CalendarEventType.date,
-      note: 'Book the corner table.',
-    ),
-    CalendarEvent(
-      id: 'ev_3',
-      title: 'Coffee with the studio team',
-      date: addDays(3),
-      time: '11:00',
-      type: CalendarEventType.mine,
-      note: '',
-    ),
-    CalendarEvent(
-      id: 'ev_4',
-      title: 'Shona’s physics viva',
-      date: addDays(6),
-      time: '09:30',
-      type: CalendarEventType.partner,
-      note: 'Send a good-luck message.',
-    ),
-    CalendarEvent(
-      id: 'ev_5',
-      title: 'Pick the trip dates together',
-      date: addDays(8),
-      time: '20:00',
-      type: CalendarEventType.shared,
-      note: '',
-    ),
-    CalendarEvent(
-      id: 'ev_6',
-      title: 'Movie + dinner',
-      date: addDays(11),
-      time: '18:30',
-      type: CalendarEventType.date,
-      note: 'Her pick this time.',
-    ),
-    CalendarEvent(
-      id: 'ev_7',
-      title: 'Weekend trip booking',
-      date: addDays(-2),
-      time: null,
-      type: CalendarEventType.shared,
-      note: '',
     ),
   ];
 }
@@ -771,225 +641,6 @@ List<AppNotification> buildDemoNotifications() {
       read: true,
       route: '/bet-arena',
     ),
-    AppNotification(
-      id: 'nt_7',
-      text: 'You earned the Consistency Champion badge',
-      kind: NotificationKind.achievement,
-      at: addMinutesISO(-60 * 24 * 3),
-      read: true,
-      route: '/achievements',
-    ),
-  ];
-}
-
-List<ReviewItem> buildDemoReviews() {
-  final String lastWeek = weekStart(-1);
-  return <ReviewItem>[
-    ReviewItem(
-      id: 'rev_partner_1',
-      author: 'partner',
-      week: lastWeek,
-      weekLabel: weekLabel(lastWeek),
-      answers: const ReviewAnswers(
-        accomplished:
-            'Finished my mid-semester exams and finally understood electromagnetism. Also hit my gym goal!',
-        challenged: 'Staying calm during the lab records. I left everything to the last minute.',
-        proud: 'I asked for help instead of trying to figure everything out alone.',
-        improve: 'Start lab records the same day as the lab, not a week later.',
-        support: 'A quiet study hour together in the evening would help so much.',
-      ),
-      shared: true,
-      createdAt: addDays(-5),
-      reactions: const <ReviewReaction>[ReviewReaction(emoji: '💗', by: 'me')],
-      comments: <ReviewComment>[
-        ReviewComment(
-          id: 'rc_1',
-          author: 'me',
-          text: 'You are incredible. That lab report week would have broken me.',
-          at: addDays(-4),
-        ),
-      ],
-    ),
-    ReviewItem(
-      id: 'rev_me_1',
-      author: 'me',
-      week: lastWeek,
-      weekLabel: weekLabel(lastWeek),
-      answers: const ReviewAnswers(
-        accomplished:
-            'Shipped two portfolio sections and finished the DP module without skipping a day.',
-        challenged: 'I kept comparing my progress to other people on LinkedIn.',
-        proud: 'I kept my evening phone curfew for five days straight.',
-        improve: 'Protect the first two hours of my morning for the hard work.',
-        support: 'Keep sending those little check-in texts. They genuinely help.',
-      ),
-      shared: true,
-      createdAt: addDays(-6),
-      reactions: const <ReviewReaction>[ReviewReaction(emoji: '⭐', by: 'partner')],
-      comments: <ReviewComment>[
-        ReviewComment(
-          id: 'rc_2',
-          author: 'partner',
-          text: 'Your morning hours are yours. I will keep the chai coming.',
-          at: addDays(-5),
-        ),
-      ],
-    ),
-  ];
-}
-
-List<DreamJarItem> buildDemoDreamJar() {
-  return <DreamJarItem>[
-    DreamJarItem(
-      id: 'dj_1',
-      text: 'Sunrise picnic at the lake',
-      category: DreamJarCategory.date,
-      addedBy: 'me',
-      at: addDays(-14),
-    ),
-    DreamJarItem(
-      id: 'dj_2',
-      text: 'See the northern lights together',
-      category: DreamJarCategory.travel,
-      addedBy: 'partner',
-      at: addDays(-12),
-    ),
-    DreamJarItem(
-      id: 'dj_3',
-      text: 'A tiny bakery with our name on it',
-      category: DreamJarCategory.dream,
-      addedBy: 'me',
-      at: addDays(-9),
-    ),
-    DreamJarItem(
-      id: 'dj_4',
-      text: 'Rooftop dinner under fairy lights',
-      category: DreamJarCategory.date,
-      addedBy: 'partner',
-      at: addDays(-5),
-    ),
-    DreamJarItem(
-      id: 'dj_5',
-      text: 'Learn to dance before our next wedding',
-      category: DreamJarCategory.someday,
-      addedBy: 'partner',
-      at: addDays(-2),
-    ),
-  ];
-}
-
-List<FutureLetter> buildDemoLetters() {
-  return <FutureLetter>[
-    FutureLetter(
-      id: 'lt_1',
-      title: 'To us, on our next anniversary',
-      body:
-          'Hey us. If you are reading this, we made it another year. I hope we are still dancing badly in the kitchen.',
-      to: LetterRecipient.us,
-      unlockDate: addDays(30),
-      author: 'me',
-      createdAt: addDays(-3),
-      opened: false,
-    ),
-    FutureLetter(
-      id: 'lt_2',
-      title: 'For you, on a hard day',
-      body:
-          'If today is heavy, remember this: you do not have to carry it perfectly. Just tell me, and I will sit with you.',
-      to: LetterRecipient.partner,
-      unlockDate: addDays(10),
-      author: 'me',
-      createdAt: addDays(-1),
-      opened: false,
-    ),
-    FutureLetter(
-      id: 'lt_3',
-      title: 'To my future self',
-      body:
-          'I hope you kept writing, kept showing up, and kept calling home on Sundays.',
-      to: LetterRecipient.myself,
-      unlockDate: addDays(-2),
-      author: 'me',
-      createdAt: addDays(-200),
-      opened: true,
-    ),
-  ];
-}
-
-List<PromiseItem> buildDemoPromises() {
-  return <PromiseItem>[
-    PromiseItem(
-      id: 'pr_1',
-      text: 'I promise to listen first, then advise.',
-      madeBy: 'me',
-      at: addDays(-60),
-      kept: true,
-    ),
-    PromiseItem(
-      id: 'pr_2',
-      text: 'I promise to celebrate your small wins like they are huge.',
-      madeBy: 'partner',
-      at: addDays(-58),
-      kept: true,
-    ),
-    PromiseItem(
-      id: 'pr_3',
-      text: 'I promise to make chai whenever you are studying late.',
-      madeBy: 'me',
-      at: addDays(-21),
-      kept: true,
-    ),
-    PromiseItem(
-      id: 'pr_4',
-      text: 'I promise we will always eat one meal a day together.',
-      madeBy: 'partner',
-      at: addDays(-40),
-      kept: true,
-    ),
-    PromiseItem(
-      id: 'pr_5',
-      text: 'I promise to never go to sleep angry.',
-      madeBy: 'me',
-      at: addDays(-8),
-      kept: false,
-    ),
-  ];
-}
-
-List<MemoryItem> buildDemoMemories() {
-  return <MemoryItem>[
-    MemoryItem(
-      id: 'mem_1',
-      title: 'Our first sunset picnic',
-      note: 'Blanket, too many sandwiches, and the best sky we had ever seen.',
-      date: addDays(-35),
-      image: 'assets/images/hero-couple.png',
-      createdBy: 'me',
-    ),
-    MemoryItem(
-      id: 'mem_2',
-      title: 'Where it all started',
-      note: 'Two seats on the rooftop, one shared dream.',
-      date: addDays(-420),
-      image: 'assets/images/login-sunset.png',
-      createdBy: 'partner',
-    ),
-    MemoryItem(
-      id: 'mem_3',
-      title: 'They said yes to forever',
-      note: 'We promised to grow together, one little step at a time.',
-      date: addDays(-140),
-      image: 'assets/images/connect-couple.png',
-      createdBy: 'me',
-    ),
-    MemoryItem(
-      id: 'mem_4',
-      title: 'Under the shooting stars',
-      note: 'We stayed until we ran out of wishes.',
-      date: addDays(-14),
-      image: 'assets/images/dashboard-banner.png',
-      createdBy: 'partner',
-    ),
   ];
 }
 
@@ -1000,20 +651,12 @@ AppData createSeedData() {
     isDemo: true,
     profile: demoProfile,
     partner: demoPartner,
-    xp: 1250,
     streak: 7,
     goals: buildDemoGoals(),
     tasks: buildDemoTasks(),
     bets: buildDemoBets(),
-    events: buildDemoEvents(),
     messages: buildDemoMessages(),
     notifications: buildDemoNotifications(),
-    achievements: _baseAchievements(seeded: true),
-    reviews: buildDemoReviews(),
-    dreamJar: buildDemoDreamJar(),
-    letters: buildDemoLetters(),
-    promises: buildDemoPromises(),
-    memories: buildDemoMemories(),
     encouragements: <Encouragement>[
       Encouragement(
         id: 'enc_1',
@@ -1039,29 +682,22 @@ AppData createFreshData(UserProfile profile) {
     isDemo: false,
     profile: profile,
     partner: PartnerState.empty,
-    xp: 0,
     streak: 0,
     goals: const <Goal>[],
     tasks: const <TaskItem>[],
     bets: const <BetItem>[],
-    events: const <CalendarEvent>[],
     messages: const <ChatMessage>[],
     notifications: <AppNotification>[
       AppNotification(
         id: 'nt_welcome',
-        text: 'Welcome to babysteps! Write down your first dream to get started.',
+        text:
+            'Welcome to babysteps! Write down your first dream to get started.',
         kind: NotificationKind.goal,
         at: DateTime.now().toIso8601String(),
         read: false,
         route: '/dreams',
       ),
     ],
-    achievements: _baseAchievements(seeded: false),
-    reviews: const <ReviewItem>[],
-    dreamJar: const <DreamJarItem>[],
-    letters: const <FutureLetter>[],
-    promises: const <PromiseItem>[],
-    memories: const <MemoryItem>[],
     encouragements: const <Encouragement>[],
     settings: AppSettings.defaults,
   );
