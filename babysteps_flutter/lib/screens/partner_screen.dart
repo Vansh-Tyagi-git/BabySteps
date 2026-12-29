@@ -39,7 +39,8 @@ class _PartnerScreenState extends State<PartnerScreen> {
           const PageHeader(
             eyebrow: "Partner's Space",
             title: 'Invite your person',
-            subtitle: 'Connect with your partner to see their shared dreams and cheer them on.',
+            subtitle:
+                'Connect with your partner to see their shared dreams and cheer them on.',
           ),
           const SizedBox(height: 18),
           EmptyStateCard(
@@ -65,9 +66,7 @@ class _PartnerScreenState extends State<PartnerScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         PageHeader(
-          eyebrow: "Partner's Space",
           title: partnerGoalsTitle(partner),
-          subtitle: 'Only the dreams ${partner.nickname} chose to share appear here.',
         ),
         const SizedBox(height: 14),
         SoftCard(
@@ -136,7 +135,8 @@ class _PartnerScreenState extends State<PartnerScreen> {
                     child: TextField(
                       controller: _cheerCtrl,
                       decoration: InputDecoration(
-                        hintText: 'Write something kind for ${partner.nickname}…',
+                        hintText:
+                            'Write something kind for ${partner.nickname}…',
                       ),
                     ),
                   ),
@@ -170,7 +170,8 @@ class _PartnerScreenState extends State<PartnerScreen> {
                           ),
                           child: Row(
                             children: <Widget>[
-                              Text(enc.emoji, style: const TextStyle(fontSize: 16)),
+                              Text(enc.emoji,
+                                  style: const TextStyle(fontSize: 16)),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(

@@ -23,8 +23,6 @@ class OurDreamsScreen extends StatelessWidget {
       children: <Widget>[
         PageHeader(
           eyebrow: 'Our Dreams',
-          title: 'Things we build together',
-          subtitle: 'Trips, savings pots, homes, and the future you share.',
           trailing: IconButton.filled(
             style: IconButton.styleFrom(
               backgroundColor: AppColors.us,

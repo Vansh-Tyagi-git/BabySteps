@@ -62,7 +62,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                     const SizedBox(height: 14),
                     const Text(
                       'New Friendly Challenge',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -83,18 +84,21 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                     const SizedBox(height: 10),
                     TextField(
                       controller: titleCtrl,
-                      decoration: const InputDecoration(hintText: 'Challenge title'),
+                      decoration:
+                          const InputDecoration(hintText: 'Challenge title'),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: descCtrl,
                       maxLines: 2,
-                      decoration: const InputDecoration(hintText: 'What are the rules?'),
+                      decoration: const InputDecoration(
+                          hintText: 'What are the rules?'),
                     ),
                     const SizedBox(height: 10),
                     TextField(
                       controller: rewardCtrl,
-                      decoration: const InputDecoration(hintText: 'Reward (e.g. Chai & movie night)'),
+                      decoration: const InputDecoration(
+                          hintText: 'Reward (e.g. Chai & movie night)'),
                     ),
                     const SizedBox(height: 8),
                     SwitchListTile(
@@ -102,7 +106,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                       activeTrackColor: AppColors.her,
                       title: const Text(
                         'Require proof',
-                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 13.5),
                       ),
                       value: proofRequired,
                       onChanged: (bool v) => setModal(() => proofRequired = v),
@@ -110,7 +115,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                     if (proofRequired)
                       TextField(
                         controller: proofCtrl,
-                        decoration: const InputDecoration(hintText: 'What counts as proof?'),
+                        decoration: const InputDecoration(
+                            hintText: 'What counts as proof?'),
                       ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
@@ -185,7 +191,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
       if (_tab == 'all') return true;
       if (_tab == 'active') return b.status == BetStatus.active;
       if (_tab == 'pending') {
-        return b.status == BetStatus.pending || b.status == BetStatus.negotiating;
+        return b.status == BetStatus.pending ||
+            b.status == BetStatus.negotiating;
       }
       return b.status == BetStatus.completed;
     }).toList();
@@ -195,8 +202,6 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
       children: <Widget>[
         PageHeader(
           eyebrow: 'Bet Arena',
-          title: 'Friendly challenges, sweet rewards',
-          subtitle: 'Playful dares that nudge you both forward — zero harsh stakes.',
           trailing: IconButton.filled(
             onPressed: () => _openNewBet(context),
             icon: const Icon(Icons.add_rounded),
@@ -310,7 +315,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                         ],
                       ),
                     ),
-                    if (bet.proofRequired && bet.proofNote.isNotEmpty) ...<Widget>[
+                    if (bet.proofRequired &&
+                        bet.proofNote.isNotEmpty) ...<Widget>[
                       const SizedBox(height: 6),
                       Text(
                         'Proof: ${bet.proofNote}',
@@ -326,13 +332,15 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: <Widget>[
-                        if (bet.status == BetStatus.pending && bet.target == 'me') ...<Widget>[
+                        if (bet.status == BetStatus.pending &&
+                            bet.target == 'me') ...<Widget>[
                           ElevatedButton(
                             onPressed: () => ctrl.betRespond(bet.id, 'accept'),
                             child: const Text('Accept'),
                           ),
                           OutlinedButton(
-                            onPressed: () => ctrl.betRespond(bet.id, 'negotiate'),
+                            onPressed: () =>
+                                ctrl.betRespond(bet.id, 'negotiate'),
                             child: const Text('Negotiate'),
                           ),
                           OutlinedButton(
@@ -340,7 +348,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                             child: const Text('Decline'),
                           ),
                         ],
-                        if (bet.status == BetStatus.pending && bet.target == 'partner')
+                        if (bet.status == BetStatus.pending &&
+                            bet.target == 'partner')
                           OutlinedButton(
                             onPressed: () => ctrl.betCancel(bet.id),
                             child: const Text('Cancel'),
@@ -350,14 +359,18 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                             !bet.proofSubmitted)
                           ElevatedButton(
                             onPressed: () => ctrl.betSubmitDone(bet.id),
-                            child: Text(bet.proofRequired ? 'Submit Proof' : 'Mark Done'),
+                            child: Text(bet.proofRequired
+                                ? 'Submit Proof'
+                                : 'Mark Done'),
                           ),
-                        if (bet.status == BetStatus.active && bet.proofSubmitted)
+                        if (bet.status == BetStatus.active &&
+                            bet.proofSubmitted)
                           ElevatedButton(
                             onPressed: () => ctrl.betConfirm(bet.id),
                             child: const Text('Confirm Win'),
                           ),
-                        if (bet.status == BetStatus.completed && !bet.rewardFulfilled)
+                        if (bet.status == BetStatus.completed &&
+                            !bet.rewardFulfilled)
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: AppColors.us,
@@ -365,7 +378,8 @@ class _BetArenaScreenState extends State<BetArenaScreen> {
                             onPressed: () => ctrl.betFulfill(bet.id),
                             child: const Text('Mark Reward Fulfilled'),
                           ),
-                        if (bet.status == BetStatus.completed && bet.rewardFulfilled)
+                        if (bet.status == BetStatus.completed &&
+                            bet.rewardFulfilled)
                           const StatusPill(
                             label: 'Reward fulfilled',
                             tone: PillTone.green,

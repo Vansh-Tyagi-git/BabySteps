@@ -60,16 +60,16 @@ void main() {
     // Navigate Home -> Dreams -> Tasks
     await tester.tap(find.text('Dreams'));
     await tester.pumpAndSettle();
-    expect(find.text('Personal goals at your pace'), findsOneWidget);
+    expect(find.text('My Dreams'), findsOneWidget);
 
     await tester.tap(find.text('Tasks'));
     await tester.pumpAndSettle();
-    expect(find.text('Tiny wins for today'), findsOneWidget);
+    expect(find.text('My Tasks'), findsOneWidget);
 
     // Back from Tasks -> returns to Dreams
     await tester.tap(find.byTooltip('Back'));
     await tester.pumpAndSettle();
-    expect(find.text('Personal goals at your pace'), findsOneWidget);
+    expect(find.text('My Dreams'), findsOneWidget);
 
     // Back from Dreams -> returns to Home
     await tester.tap(find.byTooltip('Back'));

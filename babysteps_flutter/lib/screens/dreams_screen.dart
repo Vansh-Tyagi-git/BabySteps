@@ -36,8 +36,6 @@ class _DreamsScreenState extends State<DreamsScreen> {
       children: <Widget>[
         PageHeader(
           eyebrow: 'My Dreams',
-          title: 'Personal goals at your pace',
-          subtitle: 'Private by default — share any goal whenever you want.',
           trailing: IconButton.filled(
             onPressed: () => showGoalFormSheet(context, initialOwner: Owner.me),
             icon: const Icon(Icons.add_rounded),
@@ -79,7 +77,8 @@ class _DreamsScreenState extends State<DreamsScreen> {
             title: 'No dreams match yet',
             message: 'Write down a goal you want to chase, big or small.',
             action: ElevatedButton.icon(
-              onPressed: () => showGoalFormSheet(context, initialOwner: Owner.me),
+              onPressed: () =>
+                  showGoalFormSheet(context, initialOwner: Owner.me),
               icon: const Icon(Icons.add_rounded),
               label: const Text('Add a dream'),
             ),

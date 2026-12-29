@@ -19,7 +19,8 @@ class _TasksScreenState extends State<TasksScreen> {
 
   void _openAddTask(BuildContext context) {
     final TextEditingController titleCtrl = TextEditingController();
-    final TextEditingController catCtrl = TextEditingController(text: 'Personal');
+    final TextEditingController catCtrl =
+        TextEditingController(text: 'Personal');
     final TextEditingController reminderCtrl = TextEditingController();
     Priority priority = Priority.medium;
     TaskRecurring recurring = TaskRecurring.none;
@@ -61,7 +62,8 @@ class _TasksScreenState extends State<TasksScreen> {
                     const SizedBox(height: 14),
                     const Text(
                       'Add a little task',
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                      style:
+                          TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -74,14 +76,16 @@ class _TasksScreenState extends State<TasksScreen> {
                         Expanded(
                           child: TextField(
                             controller: catCtrl,
-                            decoration: const InputDecoration(hintText: 'Category'),
+                            decoration:
+                                const InputDecoration(hintText: 'Category'),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: TextField(
                             controller: reminderCtrl,
-                            decoration: const InputDecoration(hintText: 'Reminder (7:00 PM)'),
+                            decoration: const InputDecoration(
+                                hintText: 'Reminder (7:00 PM)'),
                           ),
                         ),
                       ],
@@ -172,8 +176,6 @@ class _TasksScreenState extends State<TasksScreen> {
       children: <Widget>[
         PageHeader(
           eyebrow: 'My Tasks',
-          title: 'Tiny wins for today',
-          subtitle: 'Check off one small step at a time.',
           trailing: IconButton.filled(
             onPressed: () => _openAddTask(context),
             icon: const Icon(Icons.add_rounded),
@@ -228,7 +230,9 @@ class _TasksScreenState extends State<TasksScreen> {
                               t.completed
                                   ? Icons.check_circle_rounded
                                   : Icons.radio_button_unchecked_rounded,
-                              color: t.completed ? AppColors.us : AppColors.mutedFg,
+                              color: t.completed
+                                  ? AppColors.us
+                                  : AppColors.mutedFg,
                               size: 24,
                             ),
                           ),
@@ -256,7 +260,8 @@ class _TasksScreenState extends State<TasksScreen> {
                                 runSpacing: 4,
                                 children: <Widget>[
                                   PriorityPill(priority: t.priority.name),
-                                  StatusPill(label: t.category, tone: PillTone.purple),
+                                  StatusPill(
+                                      label: t.category, tone: PillTone.purple),
                                   StatusPill(
                                     label: formatDue(t.dueDate),
                                     tone: PillTone.amber,
@@ -298,13 +303,15 @@ class _TasksScreenState extends State<TasksScreen> {
                             return InkWell(
                               onTap: () => ctrl.toggleSubtask(t.id, st.id),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 3),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 3),
                                 child: Row(
                                   children: <Widget>[
                                     Icon(
                                       st.done
                                           ? Icons.check_box_rounded
-                                          : Icons.check_box_outline_blank_rounded,
+                                          : Icons
+                                              .check_box_outline_blank_rounded,
                                       size: 18,
                                       color: st.done
                                           ? AppColors.us

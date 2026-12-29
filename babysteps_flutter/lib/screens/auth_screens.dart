@@ -27,6 +27,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final TextEditingController _passCtrl =
       TextEditingController(text: demoPassword);
   String? _error;
+  bool _submitting = false;
 
   @override
   void dispose() {
@@ -41,9 +42,23 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     if (res.ok) widget.onAuthenticated(goToConnect: res.goToConnect);
   }
 
-  void _doLogin() {
+  Future<void> _doLogin() async {
+    final AppController ctrl = context.read<AppController>();
+    final String email = _emailCtrl.text.trim().toLowerCase();
+    // Keep the built-in local demo login instant offline
+    if (email == demoEmail && _passCtrl.text == demoPassword) {
+      final AuthResult res = ctrl.login(_emailCtrl.text, _passCtrl.text);
+      if (res.ok) widget.onAuthenticated(goToConnect: res.goToConnect);
+      return;
+    }
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
     final AuthResult res =
-        context.read<AppController>().login(_emailCtrl.text, _passCtrl.text);
+        await ctrl.loginWithBackend(_emailCtrl.text, _passCtrl.text);
+    if (!mounted) return;
+    setState(() => _submitting = false);
     if (res.ok) {
       widget.onAuthenticated(goToConnect: res.goToConnect);
     } else {
@@ -51,10 +66,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     }
   }
 
-  void _doSignup() {
-    final AuthResult res = context
+  Future<void> _doSignup() async {
+    setState(() {
+      _submitting = true;
+      _error = null;
+    });
+    final AuthResult res = await context
         .read<AppController>()
-        .signup(_nameCtrl.text, _emailCtrl.text, _passCtrl.text);
+        .signupWithBackend(_nameCtrl.text, _emailCtrl.text, _passCtrl.text);
+    if (!mounted) return;
+    setState(() => _submitting = false);
     if (res.ok) {
       widget.onAuthenticated(goToConnect: true);
     } else {
@@ -259,9 +280,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ],
                         const SizedBox(height: 16),
                         ElevatedButton(
-                          onPressed: _mode == 'login' ? _doLogin : _doSignup,
+                          onPressed: _submitting
+                              ? null
+                              : (_mode == 'login' ? _doLogin : _doSignup),
                           child: Text(
-                              _mode == 'login' ? 'Sign in' : 'Create account'),
+                            _submitting
+                                ? 'Please wait…'
+                                : (_mode == 'login' ? 'Sign in' : 'Create account'),
+                          ),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
@@ -295,6 +321,16 @@ class _ConnectPartnerScreenState extends State<ConnectPartnerScreen> {
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _nickCtrl = TextEditingController();
   PartnerPronouns _pronouns = PartnerPronouns.none;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<AppController>().refreshInvites();
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -351,6 +387,66 @@ class _ConnectPartnerScreenState extends State<ConnectPartnerScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (ctrl.incomingInvites.isNotEmpty) ...<Widget>[
+                  ...ctrl.incomingInvites.map((Map<String, dynamic> inv) {
+                    final Map<String, dynamic>? inviter =
+                        inv['inviter'] as Map<String, dynamic>?;
+                    final String inviterName =
+                        (inviter?['nickname'] as String?) ??
+                            (inviter?['name'] as String?) ??
+                            (inviter?['email'] as String?) ??
+                            'Someone special';
+                    final String invId = inv['id'] as String? ?? '';
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SoftCard(
+                        color: withOpacityColor(AppColors.herSoft, 0.72),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            const StatusPill(
+                              label: 'Incoming invitation',
+                              tone: PillTone.pink,
+                              icon: Icons.favorite_rounded,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              '$inviterName wants to connect with you!',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: () async {
+                                      final bool ok =
+                                          await ctrl.acceptIncomingInvite(invId);
+                                      if (ok && mounted) widget.onDone();
+                                    },
+                                    child: const Text('Accept'),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () =>
+                                        ctrl.declineIncomingInvite(invId),
+                                    child: const Text('Decline'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
                 if (partner.status == PartnerStatus.pending) ...<Widget>[
                   SoftCard(
                     child: Column(
@@ -363,20 +459,34 @@ class _ConnectPartnerScreenState extends State<ConnectPartnerScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'We sent a demo invitation to ${partner.email}.',
+                          ctrl.isLiveSession
+                              ? 'Waiting for ${partner.email} to accept your invitation.'
+                              : 'We sent a demo invitation to ${partner.email}.',
                           style: const TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
                         ),
                         const SizedBox(height: 14),
-                        ElevatedButton(
-                          onPressed: () {
-                            ctrl.simulateAcceptInvite();
-                            widget.onDone();
-                          },
-                          child: const Text('Simulate partner accepting'),
-                        ),
+                        if (ctrl.isLiveSession)
+                          ElevatedButton.icon(
+                            onPressed: () async {
+                              await ctrl.syncFromBackend();
+                              if (ctrl.isPartnerConnected && mounted) {
+                                widget.onDone();
+                              }
+                            },
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: const Text('Check acceptance status'),
+                          )
+                        else
+                          ElevatedButton(
+                            onPressed: () {
+                              ctrl.simulateAcceptInvite();
+                              widget.onDone();
+                            },
+                            child: const Text('Simulate partner accepting'),
+                          ),
                         const SizedBox(height: 8),
                         OutlinedButton(
                           onPressed: ctrl.cancelInvite,

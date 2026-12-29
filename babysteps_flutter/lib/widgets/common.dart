@@ -335,14 +335,14 @@ class AppAvatar extends StatelessWidget {
 class PageHeader extends StatelessWidget {
   const PageHeader({
     super.key,
-    required this.eyebrow,
-    required this.title,
+    this.title,
+    this.eyebrow,
     this.subtitle,
     this.trailing,
   });
 
-  final String eyebrow;
-  final String title;
+  final String? title;
+  final String? eyebrow;
   final String? subtitle;
   final Widget? trailing;
 
@@ -355,21 +355,27 @@ class PageHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
-                eyebrow,
-                style: AppTheme.hand(fontSize: 22, color: AppColors.herDeep),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.ink,
-                  letterSpacing: -0.4,
-                  height: 1.15,
+              if (eyebrow != null) ...<Widget>[
+                Text(
+                  eyebrow!,
+                  style: AppTheme.hand(
+                    fontSize: 22,
+                    color: AppColors.herDeep,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 2),
+              ],
+              if (title != null)
+                Text(
+                  title!,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.ink,
+                    letterSpacing: -0.4,
+                    height: 1.15,
+                  ),
+                ),
               if (subtitle != null) ...<Widget>[
                 const SizedBox(height: 6),
                 Text(

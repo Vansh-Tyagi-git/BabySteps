@@ -56,10 +56,29 @@ class _ChatScreenState extends State<ChatScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(
               children: <Widget>[
-                AppAvatar(
-                  name: partner.name.isNotEmpty ? partner.name : 'P',
-                  assetPath: partner.avatar,
-                  size: 40,
+                Stack(
+                  children: <Widget>[
+                    AppAvatar(
+                      name: partner.name.isNotEmpty ? partner.name : 'P',
+                      assetPath: partner.avatar,
+                      size: 40,
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: ctrl.partnerOnline
+                              ? AppColors.us
+                              : AppColors.mutedFg,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(width: 11),
                 Expanded(
@@ -78,17 +97,34 @@ class _ChatScreenState extends State<ChatScreen> {
                       Text(
                         ctrl.typing
                             ? 'typing…'
-                            : ctrl.isPartnerConnected
-                                ? 'Online in your little space'
-                                : 'Connect a partner to chat',
+                            : !ctrl.isPartnerConnected
+                                ? 'Connect a partner to chat'
+                                : ctrl.partnerOnline
+                                    ? 'Online'
+                                    : 'Offline',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
-                          color: ctrl.typing ? AppColors.herDeep : AppColors.usDeep,
+                          color: ctrl.typing
+                              ? AppColors.herDeep
+                              : ctrl.partnerOnline
+                                  ? AppColors.usDeep
+                                  : AppColors.mutedFg,
                         ),
                       ),
                     ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Back up chats to Google Drive',
+                  onPressed: ctrl.driveBusy ? null : ctrl.backupChatsToDrive,
+                  icon: ctrl.driveBusy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.cloud_upload_outlined, size: 22),
                 ),
               ],
             ),
@@ -154,6 +190,18 @@ class _ChatScreenState extends State<ChatScreen> {
                                     : AppColors.mutedFg,
                               ),
                             ),
+                            if (mine) ...<Widget>[
+                              const SizedBox(width: 4),
+                              Icon(
+                                m.seen
+                                    ? Icons.done_all_rounded
+                                    : Icons.done_rounded,
+                                size: 13.5,
+                                color: m.seen
+                                    ? Colors.white
+                                    : withOpacityColor(Colors.white, 0.72),
+                              ),
+                            ],
                             if (m.reaction != null) ...<Widget>[
                               const SizedBox(width: 6),
                               Text(m.reaction!, style: const TextStyle(fontSize: 12)),
@@ -175,6 +223,7 @@ class _ChatScreenState extends State<ChatScreen> {
               Expanded(
                 child: TextField(
                   controller: _msgCtrl,
+                  onChanged: ctrl.notifyTypingChanged,
                   decoration: const InputDecoration(
                     hintText: 'Write a sweet note… (long-press to react)',
                   ),
