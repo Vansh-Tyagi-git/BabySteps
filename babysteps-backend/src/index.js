@@ -44,7 +44,7 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'Internal server error.' })
 })
 
-httpServer.listen(config.port, () => {
+httpServer.listen(config.port, '0.0.0.0', () => {
   // eslint-disable-next-line no-console
-  console.log(`babysteps-backend listening on http://localhost:${config.port}`)
+  console.log(`babysteps-backend listening on port ${config.port}`)
 })

@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: babysteps-backend
+    runtime: node
+    rootDir: babysteps-backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SESSION_TTL_DAYS
+        value: "30"
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_FROM
+        value: "babysteps. <onboarding@resend.dev>"
+      - key: APP_URL
+        sync: false
