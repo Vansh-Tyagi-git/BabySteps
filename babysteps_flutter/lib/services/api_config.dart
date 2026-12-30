@@ -1,16 +1,23 @@
+import 'package:flutter/foundation.dart';
+
 /// Central configuration for the custom Node.js backend.
 ///
 /// Pass a URL at build/run time with:
-///   flutter run --dart-define=API_URL=http://10.0.2.2:4000
+///   flutter run --dart-define=API_URL=http://localhost:4000
 ///
 /// Or configure/override it at runtime from Settings -> Backend & Backup.
 class ApiConfig {
   const ApiConfig._();
 
-  static const String defaultBaseUrl = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://10.0.2.2:4000',
-  );
+  static const String _envUrl = String.fromEnvironment('API_URL');
+
+  static String get defaultBaseUrl {
+    if (_envUrl.isNotEmpty) return normalize(_envUrl);
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return 'http://localhost:4000';
+    }
+    return 'http://10.0.2.2:4000';
+  }
 
   static const String prefBaseUrl = 'babysteps:api_url';
   static const String prefToken = 'babysteps:session_token';

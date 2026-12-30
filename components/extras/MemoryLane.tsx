@@ -9,7 +9,7 @@ import { cn, formatDate, todayISO } from '@/lib/utils'
 
 const PHOTO_CHOICES = [
   { src: '/images/hero-couple.png', label: 'Sunset picnic' },
-  { src: '/images/login-sunset.png', label: 'Rooftop evening' },
+  { src: '/images/login-sunset.webp', label: 'Rooftop evening' },
   { src: '/images/connect-couple.png', label: 'Cozy clouds' },
   { src: '/images/dashboard-banner.png', label: 'Starry night' },
 ]

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,19 +28,9 @@ class ToastEvent {
   final bool celebrate;
 }
 
-const List<String> _partnerReplies = <String>[
-  'That makes my whole day. Tell me everything.',
-  'Okay but I am making chai for both of us first.',
-  'So proud of you. One little step at a time, right?',
-  'Send me a photo when you get a moment. I miss your face.',
-  'Deal. And after that, we celebrate properly.',
-  'You always know what to say. I love you.',
-  'Adding it to our Dream Jar right now.',
-  'How about we take a tiny break together after this?',
-];
-
 class AppController extends ChangeNotifier {
-  AppController() : _state = createSeedData();
+  AppController({AppData? initialState})
+      : _state = initialState ?? createEmptyState();
 
   AppData _state;
   bool _hydrated = false;
@@ -55,11 +44,9 @@ class AppController extends ChangeNotifier {
   String? _lastDriveBackupAt;
   List<Map<String, dynamic>> _incomingInvites = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _outgoingInvites = <Map<String, dynamic>>[];
-  Timer? _replyTimer;
   Timer? _typingStopTimer;
   ToastEvent? _pendingToast;
   int _toastSeq = 0;
-  final Random _rng = Random();
 
   final BackendService _backend = BackendService();
   final SocketService _socket = SocketService();
@@ -68,9 +55,9 @@ class AppController extends ChangeNotifier {
   AppData get state => _state;
   bool get hydrated => _hydrated;
   bool get typing => _typing;
-  bool get partnerOnline => _partnerOnline || (_state.isDemo && isPartnerConnected);
+  bool get partnerOnline => _partnerOnline;
   bool get socketConnected => _socket.isConnected;
-  bool get isLiveSession => _backend.hasSession && !_state.isDemo;
+  bool get isLiveSession => _backend.hasSession;
   bool get driveBusy => _driveBusy;
   String get apiUrl => _apiUrl;
   String? get roomId => _roomId;
@@ -111,16 +98,19 @@ class AppController extends ChangeNotifier {
         final Map<String, dynamic> decoded =
             jsonDecode(raw) as Map<String, dynamic>;
         final AppData parsed = AppData.fromJson(decoded);
-        if (parsed.version == stateVersion) {
+        if (parsed.version == stateVersion && isLiveSession) {
           _state = parsed;
         }
       }
       if (isLiveSession) {
         _connectSocket();
         unawaited(syncFromBackend());
+      } else {
+        // Clear any leftover session without a real backend token
+        _state = createEmptyState();
       }
     } catch (_) {
-      // Corrupt or unavailable storage: keep seed data.
+      _state = createEmptyState();
     }
     _hydrated = true;
     notifyListeners();
@@ -347,7 +337,7 @@ class AppController extends ChangeNotifier {
     } catch (_) {
       return AuthResult(
         ok: false,
-        error: 'Could not reach backend at $_apiUrl. Check Settings or use Demo mode.',
+        error: 'Could not reach backend at $_apiUrl. Tap the gear icon above to check the server URL.',
       );
     }
   }
@@ -370,7 +360,7 @@ class AppController extends ChangeNotifier {
     } catch (_) {
       return AuthResult(
         ok: false,
-        error: 'Could not reach backend at $_apiUrl. Check Settings or use Demo mode.',
+        error: 'Could not reach backend at $_apiUrl. Tap the gear icon above to check the server URL.',
       );
     }
   }
@@ -479,74 +469,7 @@ class AppController extends ChangeNotifier {
 
   // ── Auth ──────────────────────────────────────────────────
 
-  AuthResult login(String rawEmail, String password) {
-    final String email = rawEmail.trim().toLowerCase();
-    if (email == demoEmail) {
-      if (password != demoPassword) {
-        return const AuthResult(
-          ok: false,
-          error: 'That demo password is not right. Use “babysteps”.',
-        );
-      }
-      final AppData base =
-          _state.profile.email.toLowerCase() == demoEmail ? _state : createSeedData();
-      final AppData next = base.copyWith(sessionEmail: demoEmail, isDemo: true);
-      _commit(next);
-      return AuthResult(
-        ok: true,
-        goToConnect: next.partner.status != PartnerStatus.connected,
-      );
-    }
-    if (_state.profile.email.toLowerCase() == email && password.length >= 6) {
-      final AppData next = _state.copyWith(sessionEmail: _state.profile.email);
-      _commit(next);
-      return AuthResult(
-        ok: true,
-        goToConnect: next.partner.status != PartnerStatus.connected,
-      );
-    }
-    return const AuthResult(
-      ok: false,
-      error: 'We could not find an account for that email in this demo. Try the demo account or sign up.',
-    );
-  }
-
-  AuthResult demoLogin() {
-    final AppData base =
-        _state.profile.email.toLowerCase() == demoEmail ? _state : createSeedData();
-    final AppData next = base.copyWith(
-      profile: base.profile.copyWith(email: demoEmail),
-      sessionEmail: demoEmail,
-      isDemo: true,
-    );
-    _commit(next);
-    return AuthResult(
-      ok: true,
-      goToConnect: next.partner.status != PartnerStatus.connected,
-    );
-  }
-
-  AuthResult signup(String name, String rawEmail, String password) {
-    final String cleanName = name.trim();
-    final String email = rawEmail.trim().toLowerCase();
-    if (cleanName.isEmpty || !email.contains('@') || password.length < 6) {
-      return const AuthResult(
-        ok: false,
-        error: 'Please enter your name, a valid email, and a 6+ character password.',
-      );
-    }
-    final UserProfile profile = UserProfile(
-      name: cleanName,
-      email: email,
-      avatar: '',
-      nickname: cleanName.split(' ').first,
-    );
-    _commit(createFreshData(profile));
-    return const AuthResult(ok: true, goToConnect: true);
-  }
-
   void logout() {
-    _replyTimer?.cancel();
     _typingStopTimer?.cancel();
     _typing = false;
     _partnerOnline = false;
@@ -557,18 +480,10 @@ class AppController extends ChangeNotifier {
     _currentUserId = null;
     _roomId = null;
     _partnerId = null;
+    _incomingInvites = <Map<String, dynamic>>[];
+    _outgoingInvites = <Map<String, dynamic>>[];
     unawaited(_saveBackendPrefs());
-    _commit(_state.copyWith(sessionEmail: null));
-  }
-
-  void resetDemo() {
-    final AppData fresh = createSeedData().copyWith(sessionEmail: demoEmail);
-    _commit(fresh, toastMessage: 'Demo data restored to its original state.');
-  }
-
-  void deleteAccount() {
-    final AppData fresh = createSeedData().copyWith(isDemo: _state.isDemo);
-    _commit(fresh);
+    _commit(createEmptyState());
   }
 
   // ── Profile & Partner ─────────────────────────────────────
@@ -720,52 +635,7 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  void simulateAcceptInvite() {
-    if (_state.partner.status != PartnerStatus.pending) return;
-    final List<Goal> seededPartnerGoals = createSeedData()
-        .goals
-        .where((Goal g) => g.owner == Owner.partner && g.visibility == VisibilityMode.shared)
-        .toList();
-    final bool hasPartnerGoals = _state.goals.any((Goal g) => g.owner == Owner.partner);
-    final List<ChatMessage> msgs = _state.messages.isNotEmpty
-        ? _state.messages
-        : <ChatMessage>[
-            ChatMessage(
-              id: uid('msg'),
-              from: 'partner',
-              text: 'I got your invitation! Of course I said yes. Let us grow together.',
-              at: DateTime.now().toIso8601String(),
-              seen: false,
-              reaction: null,
-            ),
-          ];
-    final PartnerState connectedPartner = demoPartner.copyWith(
-      email: _state.partner.email.isNotEmpty ? _state.partner.email : demoPartner.email,
-      nickname: _state.partner.nickname.isNotEmpty ? _state.partner.nickname : demoPartner.nickname,
-      name: _state.partner.nickname.isNotEmpty ? _state.partner.nickname : demoPartner.name,
-      pronouns: _state.partner.pronouns,
-      invitedAt: _state.partner.invitedAt,
-    );
-    _commit(
-      _withNotification(
-        _state.copyWith(
-          partner: connectedPartner,
-          isDemo: true,
-          goals: hasPartnerGoals ? _state.goals : <Goal>[..._state.goals, ...seededPartnerGoals],
-          messages: msgs,
-        ),
-        text: 'Demo: ${connectedPartner.nickname} accepted your partner invitation',
-        kind: NotificationKind.invite,
-        route: '/partner',
-      ),
-      toastMessage: 'Demo state: partner invitation accepted!',
-      isSuccess: true,
-      celebrate: true,
-    );
-  }
-
   void disconnectPartner() {
-    _replyTimer?.cancel();
     _typing = false;
     _partnerOnline = false;
     _roomId = null;
@@ -1235,31 +1105,7 @@ class AppController extends ChangeNotifier {
     if (isLiveSession) {
       _socket.sendTyping(false);
       _socket.sendMessage(id: id, text: clean);
-      return;
     }
-
-    if (!isPartnerConnected) return;
-    _typing = true;
-    notifyListeners();
-    _replyTimer?.cancel();
-    _replyTimer = Timer(const Duration(milliseconds: 1400), () {
-      _typing = false;
-      final String reply = _partnerReplies[_rng.nextInt(_partnerReplies.length)];
-      final List<ChatMessage> seen = _state.messages
-          .map((ChatMessage m) => m.from == 'me' ? m.copyWith(seen: true) : m)
-          .toList();
-      seen.add(
-        ChatMessage(
-          id: uid('msg'),
-          from: 'partner',
-          text: reply,
-          at: DateTime.now().toIso8601String(),
-          seen: true,
-          reaction: null,
-        ),
-      );
-      _commit(_state.copyWith(messages: seen));
-    });
   }
 
   void reactToMessage(String id, String emoji) {
@@ -1323,7 +1169,6 @@ class AppController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _replyTimer?.cancel();
     _typingStopTimer?.cancel();
     _socket.disconnect();
     super.dispose();

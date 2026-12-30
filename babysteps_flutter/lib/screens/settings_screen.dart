@@ -5,6 +5,7 @@ import 'package:babysteps_app/core/app_controller.dart';
 import 'package:babysteps_app/core/models.dart';
 import 'package:babysteps_app/core/theme.dart';
 import 'package:babysteps_app/core/utils.dart';
+import 'package:babysteps_app/services/update_service.dart';
 import 'package:babysteps_app/widgets/common.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -51,7 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const PageHeader(
           eyebrow: 'Settings',
           title: 'Your space, your rules',
-          subtitle: 'Profile, partner connection, privacy, and demo data controls.',
+          subtitle: 'Profile, partner connection, privacy, server, and backups.',
         ),
         const SizedBox(height: 14),
         SoftCard(
@@ -197,9 +198,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Text(
                 ctrl.socketConnected
                     ? 'Real-time Socket.IO connected'
-                    : state.isDemo
-                        ? 'Demo mode (local). Sign in via backend to sync live.'
-                        : 'Socket.IO offline',
+                    : 'Socket.IO offline',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -290,9 +289,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 14),
         OutlinedButton.icon(
-          onPressed: ctrl.resetDemo,
-          icon: const Icon(Icons.restore_rounded, size: 18),
-          label: const Text('Restore Demo Data'),
+          onPressed: () async {
+            final AppUpdateInfo? update =
+                await UpdateService.checkForUpdate(ctrl.apiUrl);
+            if (!context.mounted) return;
+            if (update == null) {
+              ctrl.showInfo('Could not check for updates right now.');
+            } else if (update.hasUpdate) {
+              await UpdateService.showUpdateDialog(context, update);
+            } else {
+              ctrl.showInfo(
+                'You are up to date (v${update.currentVersion}, build ${update.currentBuild}).',
+              );
+            }
+          },
+          icon: const Icon(Icons.system_update_rounded, size: 18),
+          label: const Text('Check for updates'),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(

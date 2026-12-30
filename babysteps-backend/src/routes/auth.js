@@ -78,7 +78,13 @@ export function createAuthRouter() {
       .single()
 
     if (error || !user) {
-      return res.status(500).json({ error: 'Could not create account.' })
+      // eslint-disable-next-line no-console
+      console.error('Signup insert error:', error)
+      return res.status(500).json({
+        error: error?.message
+          ? `Could not create account: ${error.message}`
+          : 'Could not create account.',
+      })
     }
 
     await db.from('notifications').insert({

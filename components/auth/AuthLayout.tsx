@@ -8,7 +8,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
       {/* Illustration side */}
       <div className="relative hidden min-h-dvh overflow-hidden lg:block">
         <Image
-          src="/images/login-sunset.png"
+          src="/images/login-sunset.webp"
           alt="Illustration of a couple sitting on a rooftop at sunset, watching the sun go down over a pastel valley"
           fill
           priority

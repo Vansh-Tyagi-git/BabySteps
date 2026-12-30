@@ -769,7 +769,6 @@ class AppData {
   const AppData({
     required this.version,
     required this.sessionEmail,
-    required this.isDemo,
     required this.profile,
     required this.partner,
     required this.streak,
@@ -784,7 +783,6 @@ class AppData {
 
   final int version;
   final String? sessionEmail;
-  final bool isDemo;
   final UserProfile profile;
   final PartnerState partner;
   final int streak;
@@ -798,7 +796,6 @@ class AppData {
 
   AppData copyWith({
     Object? sessionEmail = _sentinel,
-    bool? isDemo,
     UserProfile? profile,
     PartnerState? partner,
     int? streak,
@@ -814,7 +811,6 @@ class AppData {
         version: version,
         sessionEmail:
             sessionEmail == _sentinel ? this.sessionEmail : sessionEmail as String?,
-        isDemo: isDemo ?? this.isDemo,
         profile: profile ?? this.profile,
         partner: partner ?? this.partner,
         streak: streak ?? this.streak,
@@ -830,7 +826,6 @@ class AppData {
   Map<String, dynamic> toJson() => <String, dynamic>{
         'version': version,
         'sessionEmail': sessionEmail,
-        'isDemo': isDemo,
         'profile': profile.toJson(),
         'partner': partner.toJson(),
         'streak': streak,
@@ -846,7 +841,6 @@ class AppData {
   factory AppData.fromJson(Map<String, dynamic> json) => AppData(
         version: (json['version'] as num?)?.round() ?? 1,
         sessionEmail: json['sessionEmail'] as String?,
-        isDemo: json['isDemo'] as bool? ?? true,
         profile: UserProfile.fromJson(
             json['profile'] as Map<String, dynamic>? ?? <String, dynamic>{}),
         partner: PartnerState.fromJson(

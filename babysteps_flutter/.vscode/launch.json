@@ -12,14 +12,20 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "deviceId": "chrome"
+      "deviceId": "chrome",
+      "args": [
+        "--dart-define=API_URL=http://localhost:4000"
+      ]
     },
     {
       "name": "babysteps (Edge)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "deviceId": "edge"
+      "deviceId": "edge",
+      "args": [
+        "--dart-define=API_URL=http://localhost:4000"
+      ]
     },
     {
       "name": "babysteps (Profile)",

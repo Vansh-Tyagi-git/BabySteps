@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db.js'
+import { sendPartnerInviteEmail } from '../mailer.js'
 import { requireAuth } from '../middleware/auth.js'
 import {
   buildPairRoomId,
@@ -120,7 +121,15 @@ export function createPartnerRouter({ emitToUser, emitToPair }) {
       emitToUser?.(invitee.id, 'partner:invite', { invite })
     }
 
-    return res.status(201).json({ invite })
+    // Send real invitation email if SMTP is configured in .env
+    const emailResult = await sendPartnerInviteEmail({
+      toEmail: inviteeEmail,
+      inviteeNickname: parsed.data.nickname,
+      inviterName: req.user.nickname || req.user.name,
+      inviterEmail: req.user.email,
+    })
+
+    return res.status(201).json({ invite, emailSent: emailResult.sent })
   })
 
   // Cancel my pending outgoing invite

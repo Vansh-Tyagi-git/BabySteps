@@ -181,3 +181,10 @@ alter table public.bets enable row level security;
 alter table public.encouragements enable row level security;
 alter table public.notifications enable row level security;
 alter table public.chat_relay enable row level security;
+
+-- Explicitly grant privileges to service_role (required for newer Supabase sb_secret_ keys)
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;

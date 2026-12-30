@@ -3,6 +3,7 @@ import cors from 'cors'
 import express from 'express'
 import helmet from 'helmet'
 import { config, validateConfig } from './config.js'
+import { createAppVersionRouter } from './routes/appVersion.js'
 import { createAuthRouter } from './routes/auth.js'
 import { createChatRouter } from './routes/chat.js'
 import { createPartnerRouter } from './routes/partner.js'
@@ -27,6 +28,7 @@ app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'babysteps-backend', time: new Date().toISOString() })
 })
 
+app.use('/api/app', createAppVersionRouter())
 app.use('/api/auth', createAuthRouter())
 app.use('/api/partner', createPartnerRouter({ emitToUser, emitToPair }))
 app.use('/api', createSyncRouter({ emitToPair }))

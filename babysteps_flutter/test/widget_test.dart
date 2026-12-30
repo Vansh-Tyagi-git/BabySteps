@@ -1,4 +1,3 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,63 +19,55 @@ void main() {
     expect(computeGoalProgress(const <Milestone>[], 35), 35);
   });
 
-  test('demo seed data is valid and round-trips through JSON', () {
-    final AppData seed = createSeedData();
-    final AppData restored = AppData.fromJson(seed.toJson());
-    expect(restored.profile.email, demoEmail);
-    expect(restored.streak, 7);
-    expect(restored.goals.length, seed.goals.length);
-    expect(restored.tasks.length, seed.tasks.length);
-    expect(restored.bets.length, seed.bets.length);
+  test('fresh user state round-trips through JSON cleanly', () {
+    final AppData fresh = createFreshData(
+      const UserProfile(
+        name: 'Test User',
+        email: 'user@example.com',
+        avatar: '',
+        nickname: 'Test',
+      ),
+    ).copyWith(streak: 3);
+    final AppData restored = AppData.fromJson(fresh.toJson());
+    expect(restored.profile.email, 'user@example.com');
+    expect(restored.streak, 3);
+    expect(restored.goals, isEmpty);
+    expect(restored.tasks, isEmpty);
   });
 
-  testWidgets('shows welcome screen before login', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final AppController controller = AppController();
-    await tester.pumpWidget(BabystepsApp(controller: controller));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Explore Demo (Vansh & Shona)'), findsOneWidget);
-    expect(find.byType(ElevatedButton), findsOneWidget);
-  });
-
-  testWidgets('back goes to previous page and asks confirm leaving on home',
+  testWidgets('welcome screen has Log in and Create account with no demo mode',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final AppController controller = AppController();
     await tester.pumpWidget(BabystepsApp(controller: controller));
     await tester.pumpAndSettle();
 
-    final Finder demoBtn = find.text('Explore Demo (Vansh & Shona)');
-    await tester.ensureVisible(demoBtn);
-    await tester.pumpAndSettle();
-    await tester.tap(demoBtn);
+    expect(find.text('Log in'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
+    expect(find.textContaining('Demo'), findsNothing);
+    expect(find.textContaining('demo'), findsNothing);
+  });
+
+  testWidgets('back goes from login to welcome and asks confirm leaving',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final AppController controller = AppController();
+    await tester.pumpWidget(BabystepsApp(controller: controller));
     await tester.pumpAndSettle();
 
-    // On Home: streak is shown, XP/Level are gone
-    expect(find.text('7 day streak'), findsOneWidget);
-    expect(find.textContaining('XP'), findsNothing);
-
-    // Navigate Home -> Dreams -> Tasks
-    await tester.tap(find.text('Dreams'));
+    // Open Login, then press Back -> returns to landing
+    final Finder loginBtn = find.text('Log in');
+    await tester.ensureVisible(loginBtn);
     await tester.pumpAndSettle();
-    expect(find.text('My Dreams'), findsOneWidget);
-
-    await tester.tap(find.text('Tasks'));
+    await tester.tap(loginBtn);
     await tester.pumpAndSettle();
-    expect(find.text('My Tasks'), findsOneWidget);
+    expect(find.text('Welcome back'), findsOneWidget);
 
-    // Back from Tasks -> returns to Dreams
-    await tester.tap(find.byTooltip('Back'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('My Dreams'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
 
-    // Back from Dreams -> returns to Home
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
-    expect(find.text('7 day streak'), findsOneWidget);
-
-    // System back on Home -> shows Confirm leaving dialog
+    // System back on Welcome landing -> shows Confirm leaving dialog
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Confirm leaving'), findsOneWidget);

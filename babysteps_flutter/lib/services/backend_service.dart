@@ -16,8 +16,8 @@ class ApiException implements Exception {
 
 /// REST client for the custom Node.js + Express + Supabase backend.
 class BackendService {
-  BackendService({String baseUrl = ApiConfig.defaultBaseUrl})
-      : _baseUrl = ApiConfig.normalize(baseUrl);
+  BackendService({String? baseUrl})
+      : _baseUrl = ApiConfig.normalize(baseUrl ?? ApiConfig.defaultBaseUrl);
 
   String _baseUrl;
   String? _token;

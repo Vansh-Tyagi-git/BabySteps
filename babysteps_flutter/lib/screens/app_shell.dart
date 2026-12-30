@@ -14,6 +14,7 @@ import 'package:babysteps_app/screens/our_dreams_screen.dart';
 import 'package:babysteps_app/screens/partner_screen.dart';
 import 'package:babysteps_app/screens/settings_screen.dart';
 import 'package:babysteps_app/screens/tasks_screen.dart';
+import 'package:babysteps_app/services/update_service.dart';
 import 'package:babysteps_app/widgets/common.dart';
 
 class _NavDestination {
@@ -54,6 +55,21 @@ class _AppShellState extends State<AppShell> {
   String _route = '/dashboard';
   final List<String> _history = <String>[];
   int _lastToastSeq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (!mounted) return;
+    final String url = context.read<AppController>().apiUrl;
+    final AppUpdateInfo? update = await UpdateService.checkForUpdate(url);
+    if (update != null && update.hasUpdate && mounted) {
+      await UpdateService.showUpdateDialog(context, update);
+    }
+  }
 
   void _go(String route) {
     if (route == _route) return;

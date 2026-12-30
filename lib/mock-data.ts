@@ -606,7 +606,7 @@ function buildDemoMemories(): MemoryItem[] {
       title: 'Where it all started',
       note: 'Two seats on the rooftop, one shared dream.',
       date: addDays(-420),
-      image: '/images/login-sunset.png',
+      image: '/images/login-sunset.webp',
       createdBy: 'partner',
     },
     {
