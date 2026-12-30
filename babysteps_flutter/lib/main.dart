@@ -7,7 +7,7 @@ import 'package:babysteps_app/core/app_controller.dart';
 import 'package:babysteps_app/core/theme.dart';
 import 'package:babysteps_app/screens/app_shell.dart';
 import 'package:babysteps_app/screens/auth_screens.dart';
-import 'package:babysteps_app/widgets/common.dart';
+import 'package:babysteps_app/widgets/walking_splash.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,45 +66,54 @@ class _RootGate extends StatefulWidget {
 
 class _RootGateState extends State<_RootGate> {
   bool _showConnect = false;
+  bool _minSplashDone = false;
+  Timer? _splashTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _splashTimer = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted) {
+        setState(() => _minSplashDone = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _splashTimer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final AppController ctrl = context.watch<AppController>();
 
-    if (!ctrl.hydrated) {
-      return const DreamCanvas(
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                BrandLogo(fontSize: 30),
-                SizedBox(height: 16),
-                CircularProgressIndicator(color: AppColors.her),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (!ctrl.isLoggedIn) {
-      return WelcomeScreen(
+    final Widget screen;
+    if (!ctrl.hydrated || !_minSplashDone) {
+      screen = const WalkingSplashScreen(key: ValueKey<String>('splash'));
+    } else if (!ctrl.isLoggedIn) {
+      screen = WelcomeScreen(
+        key: const ValueKey<String>('welcome'),
         onAuthenticated: ({required bool goToConnect}) {
           setState(() => _showConnect = goToConnect);
         },
       );
-    }
-
-    if (_showConnect) {
-      return ConnectPartnerScreen(
+    } else if (_showConnect) {
+      screen = ConnectPartnerScreen(
+        key: const ValueKey<String>('connect'),
         onDone: () => setState(() => _showConnect = false),
+      );
+    } else {
+      screen = AppShell(
+        key: const ValueKey<String>('shell'),
+        onNavigateConnect: () => setState(() => _showConnect = true),
       );
     }
 
-    return AppShell(
-      onNavigateConnect: () => setState(() => _showConnect = true),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 350),
+      child: screen,
     );
   }
 }

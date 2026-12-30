@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Central configuration for the custom Node.js backend.
 ///
 /// Pass a URL at build/run time with:
@@ -10,13 +8,11 @@ class ApiConfig {
   const ApiConfig._();
 
   static const String _envUrl = String.fromEnvironment('API_URL');
+  static const String productionUrl = 'https://babysteps-5n4i.onrender.com';
 
   static String get defaultBaseUrl {
     if (_envUrl.isNotEmpty) return normalize(_envUrl);
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
-      return 'http://localhost:4000';
-    }
-    return 'http://10.0.2.2:4000';
+    return productionUrl;
   }
 
   static const String prefBaseUrl = 'babysteps:api_url';

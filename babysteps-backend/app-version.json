@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.0.0",
-  "latestBuild": 1,
+  "latestVersion": "1.0.1",
+  "latestBuild": 2,
   "minSupportedBuild": 1,
-  "apkUrl": "",
-  "releaseNotes": "Initial release of babysteps.",
+  "apkUrl": "https://github.com/Vansh-Tyagi-git/BabySteps/releases/download/v1.0.1/app-release.apk",
+  "releaseNotes": "Added the animated walking couple splash screen with smooth fade-in transition.",
   "forceUpdate": false
 }

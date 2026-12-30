@@ -26,7 +26,7 @@ class DriveBackupResult {
 /// configured in Google Cloud Console for Android.
 class DriveBackupService {
   DriveBackupService()
-      : _googleSignIn = GoogleSignIn(
+      : _googleSignIn =  GoogleSignIn(
           scopes: const <String>[
             'email',
             'https://www.googleapis.com/auth/drive.appdata',
