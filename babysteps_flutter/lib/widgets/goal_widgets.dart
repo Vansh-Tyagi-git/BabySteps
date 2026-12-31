@@ -285,12 +285,18 @@ class _GoalDetailSheetState extends State<_GoalDetailSheet> {
                                     tone: PillTone.purple,
                                   ),
                                   StatusPill(
-                                    label: goal.visibility == VisibilityMode.shared
-                                        ? 'Shared'
-                                        : 'Private',
-                                    tone: goal.visibility == VisibilityMode.shared
+                                    label: goal.owner == Owner.shared
+                                        ? 'Both of us'
+                                        : goal.owner == Owner.partner
+                                            ? (ctrl.state.partner.nickname.isNotEmpty
+                                                ? ctrl.state.partner.nickname
+                                                : 'Partner')
+                                            : 'My dream',
+                                    tone: goal.owner == Owner.shared
                                         ? PillTone.green
-                                        : PillTone.purple,
+                                        : goal.owner == Owner.partner
+                                            ? PillTone.pink
+                                            : PillTone.amber,
                                   ),
                                 ],
                               ),
@@ -627,9 +633,7 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
   void initState() {
     super.initState();
     _owner = widget.initialOwner;
-    _visibility = _owner == Owner.shared
-        ? VisibilityMode.shared
-        : VisibilityMode.private;
+    _visibility = VisibilityMode.shared;
   }
 
   @override
@@ -779,18 +783,21 @@ class _GoalFormSheetState extends State<_GoalFormSheet> {
             ),
             if (_owner != Owner.shared) ...<Widget>[
               const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeTrackColor: AppColors.usBar,
-                title: const Text(
-                  'Share with my partner',
-                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-                ),
-                value: _visibility == VisibilityMode.shared,
-                onChanged: (bool v) => setState(
-                  () => _visibility =
-                      v ? VisibilityMode.shared : VisibilityMode.private,
-                ),
+              const Row(
+                children: <Widget>[
+                  Icon(Icons.visibility_rounded, size: 16, color: AppColors.usDeep),
+                  SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Visible to your partner once connected. Personal tasks stay private.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.mutedFg,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
             const SizedBox(height: 6),

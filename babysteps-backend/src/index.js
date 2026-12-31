@@ -22,7 +22,8 @@ app.use(
 app.use(express.json({ limit: '1mb' }))
 
 const httpServer = http.createServer(app)
-const { emitToUser, emitToPair } = attachSocketServer(httpServer)
+const { emitToUser, emitToPair, isUserOnline, broadcastChatMessage } =
+  attachSocketServer(httpServer)
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'babysteps-backend', time: new Date().toISOString() })
@@ -31,8 +32,8 @@ app.get('/health', (_req, res) => {
 app.use('/api/app', createAppVersionRouter())
 app.use('/api/auth', createAuthRouter())
 app.use('/api/partner', createPartnerRouter({ emitToUser, emitToPair }))
-app.use('/api', createSyncRouter({ emitToPair }))
-app.use('/api/chat', createChatRouter())
+app.use('/api', createSyncRouter({ emitToPair, isUserOnline }))
+app.use('/api/chat', createChatRouter({ isUserOnline, broadcastChatMessage }))
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found.' })

@@ -40,7 +40,7 @@ class _PartnerScreenState extends State<PartnerScreen> {
             eyebrow: "Partner's Space",
             title: 'Invite your person',
             subtitle:
-                'Connect with your partner to see their shared dreams and cheer them on.',
+                'Connect with your partner to see each other’s dreams and cheer them on.',
           ),
           const SizedBox(height: 18),
           EmptyStateCard(
@@ -56,11 +56,9 @@ class _PartnerScreenState extends State<PartnerScreen> {
       );
     }
 
-    final List<Goal> sharedPartnerGoals = ctrl.state.goals
-        .where((Goal g) =>
-            g.owner == Owner.partner && g.visibility == VisibilityMode.shared)
-        .toList();
-    final int avg = averageProgress(sharedPartnerGoals);
+    final List<Goal> partnerGoals =
+        ctrl.state.goals.where((Goal g) => g.owner == Owner.partner).toList();
+    final int avg = averageProgress(partnerGoals);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
@@ -93,7 +91,7 @@ class _PartnerScreenState extends State<PartnerScreen> {
                       ),
                     ),
                     Text(
-                      '${sharedPartnerGoals.length} shared goals · $avg% progress',
+                      '${partnerGoals.length} goals · $avg% progress',
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -199,7 +197,7 @@ class _PartnerScreenState extends State<PartnerScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        ...sharedPartnerGoals.map(
+        ...partnerGoals.map(
           (Goal g) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: GoalCard(

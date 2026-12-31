@@ -243,6 +243,21 @@ class BackendService {
         .timeout(const Duration(seconds: 10));
   }
 
+  Future<void> addGoalUpdate({
+    required String goalId,
+    required String id,
+    required String text,
+  }) async {
+    final http.Response res = await http
+        .post(
+          _uri('/api/goals/$goalId/updates'),
+          headers: _headers(),
+          body: jsonEncode(<String, dynamic>{'id': id, 'text': text}),
+        )
+        .timeout(const Duration(seconds: 10));
+    await _decode(res);
+  }
+
   Future<void> upsertTask(Map<String, dynamic> taskJson) async {
     final http.Response res = await http
         .post(
@@ -299,6 +314,20 @@ class BackendService {
     final http.Response res = await http
         .get(_uri('/api/chat/pending'), headers: _headers())
         .timeout(const Duration(seconds: 10));
+    return _decode(res);
+  }
+
+  Future<Map<String, dynamic>> sendChatMessage({
+    required String id,
+    required String text,
+  }) async {
+    final http.Response res = await http
+        .post(
+          _uri('/api/chat/send'),
+          headers: _headers(),
+          body: jsonEncode(<String, dynamic>{'id': id, 'text': text}),
+        )
+        .timeout(const Duration(seconds: 12));
     return _decode(res);
   }
 

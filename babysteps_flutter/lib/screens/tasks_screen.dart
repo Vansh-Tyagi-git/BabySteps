@@ -176,6 +176,7 @@ class _TasksScreenState extends State<TasksScreen> {
       children: <Widget>[
         PageHeader(
           eyebrow: 'My Tasks',
+          subtitle: 'Private daily steps, notes & reminders.',
           trailing: IconButton.filled(
             onPressed: () => _openAddTask(context),
             icon: const Icon(Icons.add_rounded),

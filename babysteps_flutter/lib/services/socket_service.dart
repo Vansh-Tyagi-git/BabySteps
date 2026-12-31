@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:socket_io_client/socket_io_client.dart' as io;
 
 typedef MessageCallback = void Function(Map<String, dynamic> data);
@@ -5,6 +6,7 @@ typedef TypingCallback = void Function(String userId, bool isTyping);
 typedef ReadReceiptCallback = void Function(List<String> messageIds);
 typedef ReactionCallback = void Function(String messageId, String? emoji);
 typedef PresenceCallback = void Function(String userId, bool online);
+typedef RoomJoinedCallback = void Function(String? roomId, bool partnerOnline);
 typedef SyncCallback = void Function(String scope);
 typedef VoidEventCallback = void Function();
 
@@ -20,6 +22,7 @@ class SocketService {
   ReadReceiptCallback? onRead;
   ReactionCallback? onReaction;
   PresenceCallback? onPresence;
+  RoomJoinedCallback? onRoomJoined;
   SyncCallback? onSyncUpdated;
   VoidEventCallback? onPartnerConnected;
   VoidEventCallback? onPartnerDisconnected;
@@ -31,21 +34,60 @@ class SocketService {
     final io.Socket socket = io.io(
       baseUrl,
       io.OptionBuilder()
-          .setTransports(<String>['websocket', 'polling'])
+          // Polling-first works reliably through HTTPS proxies (e.g. Render)
+          // and upgrades seamlessly to WebSocket.
+          .setTransports(<String>['polling', 'websocket'])
           .setAuth(<String, dynamic>{'token': token})
-          .enableAutoConnect()
+          .setQuery(<String, dynamic>{'token': token})
+          .disableAutoConnect()
+          .enableForceNewConnection()
           .enableReconnection()
+          .setReconnectionAttempts(999999)
+          .setReconnectionDelay(1500)
+          .setReconnectionDelayMax(10000)
           .build(),
     );
 
+    // Attach ALL listeners BEFORE calling socket.connect() so no initial
+    // handshake events (room:joined, presence:update, etc.) are missed.
     socket.onConnect((_) {
       _connected = true;
       onConnectionChanged?.call();
+      socket.emit('room:refresh');
+    });
+
+    socket.onReconnect((_) {
+      _connected = true;
+      onConnectionChanged?.call();
+      socket.emit('room:refresh');
     });
 
     socket.onDisconnect((_) {
       _connected = false;
       onConnectionChanged?.call();
+    });
+
+    socket.onConnectError((dynamic err) {
+      _connected = false;
+      if (kDebugMode) {
+        debugPrint('Socket connect error: $err');
+      }
+      onConnectionChanged?.call();
+    });
+
+    socket.onError((dynamic err) {
+      if (kDebugMode) {
+        debugPrint('Socket error: $err');
+      }
+    });
+
+    socket.on('room:joined', (dynamic data) {
+      if (data is Map) {
+        onRoomJoined?.call(
+          data['roomId'] as String?,
+          data['partnerOnline'] as bool? ?? false,
+        );
+      }
     });
 
     socket.on('chat:message', (dynamic data) {
@@ -110,22 +152,40 @@ class SocketService {
     });
 
     _socket = socket;
+    socket.connect();
   }
 
-  void sendMessage({required String id, required String text}) {
-    _socket?.emit('chat:send', <String, dynamic>{'id': id, 'text': text});
+  void sendMessage({
+    required String id,
+    required String text,
+    void Function(bool ok)? onAck,
+  }) {
+    if (_socket == null || !_connected) {
+      onAck?.call(false);
+      return;
+    }
+    _socket!.emitWithAck(
+      'chat:send',
+      <String, dynamic>{'id': id, 'text': text},
+      ack: (dynamic res) {
+        final bool ok = res is Map && res['ok'] == true;
+        onAck?.call(ok);
+      },
+    );
   }
 
   void sendTyping(bool isTyping) {
+    if (!_connected) return;
     _socket?.emit('chat:typing', <String, dynamic>{'isTyping': isTyping});
   }
 
   void sendReadReceipts(List<String> messageIds) {
-    if (messageIds.isEmpty) return;
+    if (messageIds.isEmpty || !_connected) return;
     _socket?.emit('chat:read', <String, dynamic>{'messageIds': messageIds});
   }
 
   void sendReaction(String messageId, String? emoji) {
+    if (!_connected) return;
     _socket?.emit('chat:react', <String, dynamic>{
       'messageId': messageId,
       'emoji': emoji,
@@ -133,7 +193,13 @@ class SocketService {
   }
 
   void refreshRoom() {
+    if (!_connected) return;
     _socket?.emit('room:refresh');
+  }
+
+  void checkPresence() {
+    if (!_connected) return;
+    _socket?.emit('presence:check');
   }
 
   void disconnect() {

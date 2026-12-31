@@ -21,7 +21,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _nickCtrl = TextEditingController();
   final TextEditingController _partnerNickCtrl = TextEditingController();
-  final TextEditingController _apiUrlCtrl = TextEditingController();
   bool _initialized = false;
 
   @override
@@ -29,7 +28,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _nameCtrl.dispose();
     _nickCtrl.dispose();
     _partnerNickCtrl.dispose();
-    _apiUrlCtrl.dispose();
     super.dispose();
   }
 
@@ -42,7 +40,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _nameCtrl.text = state.profile.name;
       _nickCtrl.text = state.profile.nickname;
       _partnerNickCtrl.text = state.partner.nickname;
-      _apiUrlCtrl.text = ctrl.apiUrl;
     }
     final AppSettings settings = state.settings;
 
@@ -52,7 +49,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const PageHeader(
           eyebrow: 'Settings',
           title: 'Your space, your rules',
-          subtitle: 'Profile, partner connection, privacy, server, and backups.',
+          subtitle: 'Profile, partner connection, notifications, and backups.',
         ),
         const SizedBox(height: 14),
         SoftCard(
@@ -150,14 +147,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Privacy & notifications',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                activeTrackColor: AppColors.usBar,
-                title: const Text('Share goals by default'),
-                value: settings.shareGoals,
-                onChanged: (bool v) =>
-                    ctrl.updateSettings(settings.copyWith(shareGoals: v)),
+              const SizedBox(height: 6),
+              const Text(
+                'All goals are visible to your connected partner. Personal tasks stay private to you.',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.mutedFg,
+                ),
               ),
+              const SizedBox(height: 6),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeTrackColor: AppColors.usBar,
@@ -191,14 +190,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               const Text(
-                'Backend & Google Drive Backup',
+                'Google Drive Backup',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 4),
               Text(
                 ctrl.socketConnected
-                    ? 'Real-time Socket.IO connected'
-                    : 'Socket.IO offline',
+                    ? 'Live chat connected'
+                    : 'Reconnecting to live chat…',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -206,50 +205,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ? AppColors.usDeep
                       : AppColors.mutedFg,
                 ),
-              ),
-              if (ctrl.roomId != null) ...<Widget>[
-                const SizedBox(height: 4),
-                Text(
-                  'Private room: ${ctrl.roomId}',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.mutedFg,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 10),
-              TextField(
-                controller: _apiUrlCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'http://10.0.2.2:4000',
-                  labelText: 'Node.js Backend URL',
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => ctrl.updateApiUrl(_apiUrlCtrl.text),
-                      child: const Text('Save URL'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () async {
-                        final bool ok = await ctrl.testBackendHealth();
-                        ctrl.showInfo(
-                          ok
-                              ? 'Backend is reachable!'
-                              : 'Could not reach backend server.',
-                        );
-                      },
-                      child: const Text('Test Server'),
-                    ),
-                  ),
-                ],
               ),
               const SizedBox(height: 12),
               Row(

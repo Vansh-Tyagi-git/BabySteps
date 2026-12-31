@@ -10,6 +10,7 @@ import 'package:babysteps_app/core/utils.dart';
 import 'package:babysteps_app/services/api_config.dart';
 import 'package:babysteps_app/services/backend_service.dart';
 import 'package:babysteps_app/services/drive_backup_service.dart';
+import 'package:babysteps_app/services/notification_service.dart';
 import 'package:babysteps_app/services/socket_service.dart';
 
 class AuthResult {
@@ -45,6 +46,8 @@ class AppController extends ChangeNotifier {
   List<Map<String, dynamic>> _incomingInvites = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _outgoingInvites = <Map<String, dynamic>>[];
   Timer? _typingStopTimer;
+  Timer? _chatPollTimer;
+  bool _chatOpen = false;
   ToastEvent? _pendingToast;
   int _toastSeq = 0;
 
@@ -85,7 +88,11 @@ class AppController extends ChangeNotifier {
     _bindSocketHandlers();
     try {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      _apiUrl = prefs.getString(ApiConfig.prefBaseUrl) ?? ApiConfig.defaultBaseUrl;
+      // In production builds, always use the configured build-time endpoint
+      // and ignore any saved dev override.
+      _apiUrl = kReleaseMode
+          ? ApiConfig.defaultBaseUrl
+          : (prefs.getString(ApiConfig.prefBaseUrl) ?? ApiConfig.defaultBaseUrl);
       final String? savedToken = prefs.getString(ApiConfig.prefToken);
       _currentUserId = prefs.getString(ApiConfig.prefUserId);
       _roomId = prefs.getString(ApiConfig.prefRoomId);
@@ -109,6 +116,17 @@ class AppController extends ChangeNotifier {
         // Clear any leftover session without a real backend token
         _state = createEmptyState();
       }
+      unawaited(NotificationService.instance.init());
+      if (isLoggedIn) {
+        unawaited(NotificationService.instance.syncAllTaskReminders(
+          _state.tasks,
+          enabled: _state.settings.reminders,
+        ));
+        unawaited(NotificationService.instance.setDailyStreakReminder(
+          enabled: _state.settings.reminders,
+          streak: _state.streak,
+        ));
+      }
     } catch (_) {
       _state = createEmptyState();
     }
@@ -117,7 +135,20 @@ class AppController extends ChangeNotifier {
   }
 
   void _bindSocketHandlers() {
-    _socket.onConnectionChanged = notifyListeners;
+    _socket.onConnectionChanged = () {
+      if (_socket.isConnected && isLiveSession) {
+        unawaited(_refreshChatMessages());
+      }
+      notifyListeners();
+    };
+
+    _socket.onRoomJoined = (String? roomId, bool partnerOnline) {
+      if (roomId != null && roomId.isNotEmpty) {
+        _roomId = roomId;
+      }
+      _partnerOnline = partnerOnline;
+      notifyListeners();
+    };
 
     _socket.onPresence = (String userId, bool online) {
       if (userId == _currentUserId) return;
@@ -147,6 +178,12 @@ class AppController extends ChangeNotifier {
       _commit(_state.copyWith(messages: <ChatMessage>[..._state.messages, msg]));
       if (from == 'partner') {
         unawaited(_backend.ackMessages(<String>[id]));
+        if (_state.settings.inAppNotifications) {
+          unawaited(NotificationService.instance.showChatNotification(
+            senderName: _state.partner.nickname,
+            message: msg.text,
+          ));
+        }
       }
     };
 
@@ -175,6 +212,12 @@ class AppController extends ChangeNotifier {
 
     _socket.onPartnerConnected = () {
       _emitToast('Partner connected!', isSuccess: true, celebrate: true);
+      if (_state.settings.inAppNotifications) {
+        unawaited(NotificationService.instance.showAlertNotification(
+          title: 'Partner connected!',
+          body: 'You can now chat and share dreams in real time.',
+        ));
+      }
       unawaited(syncFromBackend());
     };
 
@@ -187,6 +230,12 @@ class AppController extends ChangeNotifier {
 
     _socket.onPartnerInvite = () {
       _emitToast('You received a partner invitation!');
+      if (_state.settings.inAppNotifications) {
+        unawaited(NotificationService.instance.showAlertNotification(
+          title: 'New partner invitation',
+          body: 'Open babysteps. to accept or decline.',
+        ));
+      }
       unawaited(refreshInvites());
     };
   }
@@ -230,6 +279,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> updateApiUrl(String url) async {
+    if (kReleaseMode) return;
     _apiUrl = ApiConfig.normalize(url);
     _backend.configure(baseUrl: _apiUrl);
     await _saveBackendPrefs();
@@ -251,6 +301,9 @@ class AppController extends ChangeNotifier {
           data['partner'] as Map<String, dynamic>?;
       _roomId = data['roomId'] as String?;
       _partnerId = partnerMap?['id'] as String?;
+      if (data.containsKey('partnerOnline')) {
+        _partnerOnline = data['partnerOnline'] as bool? ?? false;
+      }
       await _saveBackendPrefs();
 
       final PartnerState nextPartner = partnerMap != null
@@ -302,25 +355,66 @@ class AppController extends ChangeNotifier {
           notifications: notifications,
         ),
       );
+      unawaited(NotificationService.instance.syncAllTaskReminders(
+        _state.tasks,
+        enabled: _state.settings.reminders,
+      ));
+      unawaited(NotificationService.instance.setDailyStreakReminder(
+        enabled: _state.settings.reminders,
+        streak: _state.streak,
+      ));
 
       // Catch up any offline chat messages held in Supabase chat_relay
+      await _refreshChatMessages();
+    } catch (_) {
+      // Offline: keep cached local state.
+    }
+  }
+
+  Future<void> _refreshChatMessages() async {
+    if (!isLiveSession) return;
+    try {
       final Map<String, dynamic> pending = await _backend.fetchPendingMessages();
+      if (pending.containsKey('partnerOnline')) {
+        final bool nextOnline = pending['partnerOnline'] as bool? ?? false;
+        if (nextOnline != _partnerOnline) {
+          _partnerOnline = nextOnline;
+          notifyListeners();
+        }
+      }
       final List<ChatMessage> relayMsgs =
           (pending['messages'] as List<dynamic>? ?? <dynamic>[])
               .map((dynamic e) => ChatMessage.fromJson(e as Map<String, dynamic>))
               .toList();
       if (relayMsgs.isNotEmpty) {
-        final Set<String> existingIds =
-            _state.messages.map((ChatMessage m) => m.id).toSet();
-        final List<ChatMessage> merged = <ChatMessage>[
-          ..._state.messages,
-          ...relayMsgs.where((ChatMessage m) => !existingIds.contains(m.id)),
-        ]..sort((ChatMessage a, ChatMessage b) => a.at.compareTo(b.at));
-        _commit(_state.copyWith(messages: merged));
+        final Map<String, ChatMessage> byId = <String, ChatMessage>{
+          for (final ChatMessage m in _state.messages) m.id: m,
+        };
+        bool changed = false;
+        for (final ChatMessage incoming in relayMsgs) {
+          final ChatMessage? existing = byId[incoming.id];
+          if (existing == null) {
+            byId[incoming.id] = incoming;
+            changed = true;
+          } else if ((incoming.seen && !existing.seen) ||
+              incoming.reaction != existing.reaction) {
+            byId[incoming.id] = existing.copyWith(
+              seen: existing.seen || incoming.seen,
+              reaction: incoming.reaction ?? existing.reaction,
+            );
+            changed = true;
+          }
+        }
+        if (changed) {
+          final List<ChatMessage> merged = byId.values.toList()
+            ..sort((ChatMessage a, ChatMessage b) => a.at.compareTo(b.at));
+          _commit(_state.copyWith(messages: merged));
+          if (_chatOpen) {
+            markMessagesSeen();
+          }
+        }
       }
-    } catch (_) {
-      // Offline: keep cached local state.
-    }
+    } catch (_) {}
   }
 
   Future<AuthResult> loginWithBackend(String rawEmail, String password) async {
@@ -335,9 +429,9 @@ class AppController extends ChangeNotifier {
     } on ApiException catch (e) {
       return AuthResult(ok: false, error: e.message);
     } catch (_) {
-      return AuthResult(
+      return const AuthResult(
         ok: false,
-        error: 'Could not reach backend at $_apiUrl. Tap the gear icon above to check the server URL.',
+        error: 'Could not connect right now. Please check your internet and try again.',
       );
     }
   }
@@ -358,9 +452,9 @@ class AppController extends ChangeNotifier {
     } on ApiException catch (e) {
       return AuthResult(ok: false, error: e.message);
     } catch (_) {
-      return AuthResult(
+      return const AuthResult(
         ok: false,
-        error: 'Could not reach backend at $_apiUrl. Tap the gear icon above to check the server URL.',
+        error: 'Could not connect right now. Please check your internet and try again.',
       );
     }
   }
@@ -471,12 +565,22 @@ class AppController extends ChangeNotifier {
 
   void logout() {
     _typingStopTimer?.cancel();
+    _chatPollTimer?.cancel();
+    _chatOpen = false;
     _typing = false;
     _partnerOnline = false;
     _socket.disconnect();
     if (_backend.hasSession) {
       unawaited(_backend.logout());
     }
+    unawaited(NotificationService.instance.syncAllTaskReminders(
+      _state.tasks,
+      enabled: false,
+    ));
+    unawaited(NotificationService.instance.setDailyStreakReminder(
+      enabled: false,
+      streak: 0,
+    ));
     _currentUserId = null;
     _roomId = null;
     _partnerId = null;
@@ -661,6 +765,14 @@ class AppController extends ChangeNotifier {
 
   void updateSettings(AppSettings settings) {
     _commit(_state.copyWith(settings: settings));
+    unawaited(NotificationService.instance.syncAllTaskReminders(
+      _state.tasks,
+      enabled: settings.reminders,
+    ));
+    unawaited(NotificationService.instance.setDailyStreakReminder(
+      enabled: settings.reminders,
+      streak: _state.streak,
+    ));
     if (isLiveSession) {
       unawaited(_backend.updateSettings(settings.toJson()).catchError((_) {}));
     }
@@ -692,7 +804,7 @@ class AppController extends ChangeNotifier {
       category: category,
       deadline: deadline,
       priority: priority,
-      visibility: visibility,
+      visibility: VisibilityMode.shared,
       progress: computeGoalProgress(milestones, 0),
       milestones: milestones,
       notes: notes.trim(),
@@ -817,7 +929,15 @@ class AppController extends ChangeNotifier {
       toastMessage: author == 'me' ? 'Update shared.' : null,
       isSuccess: true,
     );
-    if (updatedGoal != null) unawaited(_pushGoal(updatedGoal!));
+    if (isLiveSession) {
+      unawaited(
+        _backend
+            .addGoalUpdate(goalId: goalId, id: update.id, text: clean)
+            .catchError((_) {}),
+      );
+    } else if (updatedGoal != null) {
+      unawaited(_pushGoal(updatedGoal!));
+    }
   }
 
   // ── Tasks ─────────────────────────────────────────────────
@@ -852,6 +972,9 @@ class AppController extends ChangeNotifier {
       toastMessage: 'Task added.',
       isSuccess: true,
     );
+    if (_state.settings.reminders) {
+      unawaited(NotificationService.instance.scheduleTaskReminder(task));
+    }
     unawaited(_pushTask(task));
   }
 
@@ -862,6 +985,7 @@ class AppController extends ChangeNotifier {
       ),
       toastMessage: 'Task removed.',
     );
+    unawaited(NotificationService.instance.cancelTaskReminder(id));
     if (isLiveSession) {
       unawaited(_backend.deleteTask(id).catchError((_) {}));
     }
@@ -901,8 +1025,20 @@ class AppController extends ChangeNotifier {
       toastMessage: completedNow ? 'Task done!' : null,
       isSuccess: completedNow,
     );
-    if (updatedTask != null) unawaited(_pushTask(updatedTask!));
-    if (spawned != null) unawaited(_pushTask(spawned!));
+    if (updatedTask != null) {
+      if (updatedTask!.completed) {
+        unawaited(NotificationService.instance.cancelTaskReminder(updatedTask!.id));
+      } else if (_state.settings.reminders) {
+        unawaited(NotificationService.instance.scheduleTaskReminder(updatedTask!));
+      }
+      unawaited(_pushTask(updatedTask!));
+    }
+    if (spawned != null) {
+      if (_state.settings.reminders) {
+        unawaited(NotificationService.instance.scheduleTaskReminder(spawned!));
+      }
+      unawaited(_pushTask(spawned!));
+    }
   }
 
   void toggleSubtask(String taskId, String subtaskId) {
@@ -1060,6 +1196,31 @@ class AppController extends ChangeNotifier {
 
   // ── Chat ──────────────────────────────────────────────────
 
+  void onChatOpened() {
+    _chatOpen = true;
+    markMessagesSeen();
+    if (isLiveSession) {
+      _socket.refreshRoom();
+      _socket.checkPresence();
+      unawaited(_refreshChatMessages());
+    }
+    _chatPollTimer?.cancel();
+    _chatPollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (!_chatOpen || !isLiveSession) return;
+      if (!_socket.isConnected) {
+        unawaited(_refreshChatMessages());
+      } else {
+        _socket.checkPresence();
+      }
+    });
+  }
+
+  void onChatClosed() {
+    _chatOpen = false;
+    _chatPollTimer?.cancel();
+    _chatPollTimer = null;
+  }
+
   void markMessagesSeen() {
     final List<String> unseenIds = _state.messages
         .where((ChatMessage m) => m.from == 'partner' && !m.seen)
@@ -1104,7 +1265,42 @@ class AppController extends ChangeNotifier {
 
     if (isLiveSession) {
       _socket.sendTyping(false);
-      _socket.sendMessage(id: id, text: clean);
+      bool settled = false;
+      Future<void> sendViaRest() async {
+        if (settled) return;
+        settled = true;
+        try {
+          final Map<String, dynamic> res =
+              await _backend.sendChatMessage(id: id, text: clean);
+          if (res.containsKey('partnerOnline')) {
+            _partnerOnline = res['partnerOnline'] as bool? ?? false;
+            notifyListeners();
+          }
+        } catch (_) {
+          _emitToast('Could not send message. Check your internet connection.');
+        }
+      }
+
+      if (_socket.isConnected) {
+        final Timer fallbackTimer = Timer(
+          const Duration(seconds: 3),
+          () => unawaited(sendViaRest()),
+        );
+        _socket.sendMessage(
+          id: id,
+          text: clean,
+          onAck: (bool ok) {
+            fallbackTimer.cancel();
+            if (ok) {
+              settled = true;
+            } else {
+              unawaited(sendViaRest());
+            }
+          },
+        );
+      } else {
+        unawaited(sendViaRest());
+      }
     }
   }
 
@@ -1170,6 +1366,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _typingStopTimer?.cancel();
+    _chatPollTimer?.cancel();
     _socket.disconnect();
     super.dispose();
   }

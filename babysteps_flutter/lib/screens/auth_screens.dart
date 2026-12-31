@@ -34,92 +34,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  Future<void> _showServerDialog() async {
-    final AppController ctrl = context.read<AppController>();
-    final TextEditingController urlCtrl =
-        TextEditingController(text: ctrl.apiUrl);
-    String? status;
-    await showDialog<void>(
-      context: context,
-      builder: (BuildContext ctx) {
-        return StatefulBuilder(
-          builder: (BuildContext _, StateSetter setDialogState) {
-            return AlertDialog(
-              backgroundColor: AppColors.cream,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-              title: const Text(
-                'Backend Server',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.ink,
-                ),
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  TextField(
-                    controller: urlCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Server URL',
-                      hintText: 'http://localhost:4000',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Web/PC: http://localhost:4000\nEmulator: http://10.0.2.2:4000\nPhone (Wi-Fi): http://<PC_IP>:4000',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.mutedFg,
-                    ),
-                  ),
-                  if (status != null) ...<Widget>[
-                    const SizedBox(height: 8),
-                    Text(
-                      status!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: status!.startsWith('Connected')
-                            ? AppColors.usDeep
-                            : AppColors.destructive,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              actions: <Widget>[
-                TextButton(
-                  onPressed: () async {
-                    await ctrl.updateApiUrl(urlCtrl.text);
-                    final bool ok = await ctrl.testBackendHealth();
-                    setDialogState(() {
-                      status = ok
-                          ? 'Connected to ${ctrl.apiUrl}'
-                          : 'Could not reach ${ctrl.apiUrl}';
-                    });
-                  },
-                  child: const Text('Test'),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    await ctrl.updateApiUrl(urlCtrl.text);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                  },
-                  child: const Text('Save'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-    urlCtrl.dispose();
-  }
-
   Future<void> _doLogin() async {
     final String email = _emailCtrl.text.trim();
     if (email.isEmpty || _passCtrl.text.isEmpty) {
@@ -232,11 +146,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: <Widget>[
-                          IconButton(
-                            tooltip: 'Server URL',
-                            onPressed: _showServerDialog,
-                            icon: const Icon(Icons.settings_outlined),
-                          ),
                           if (_mode != 'landing')
                             TextButton(
                               onPressed: () => setState(() {

@@ -59,6 +59,25 @@ export function uid(prefix = 'id') {
   return `${prefix}_${crypto.randomBytes(6).toString('hex')}`
 }
 
+export async function pruneRoomChatRelay(db, roomId, keep = 200) {
+  if (!roomId) return
+  try {
+    const { data: oldRows, error } = await db
+      .from('chat_relay')
+      .select('id')
+      .eq('room_id', roomId)
+      .order('sent_at', { ascending: false })
+      .range(keep, keep + 99)
+
+    if (error || !oldRows || oldRows.length === 0) return
+    const ids = oldRows.map((r) => r.id)
+    await db.from('chat_relay').delete().in('id', ids)
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error('chat_relay prune error:', err)
+  }
+}
+
 export async function getPartnerConnection(db, userId) {
   const { data, error } = await db
     .from('partner_connections')

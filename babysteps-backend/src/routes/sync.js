@@ -113,11 +113,12 @@ function mapBet(row, myId) {
   }
 }
 
-export function createSyncRouter({ emitToPair }) {
+export function createSyncRouter({ emitToPair, isUserOnline }) {
   const router = Router()
   router.use(requireAuth)
 
-  // Full snapshot for the signed-in user (and their partner's shared data)
+  // Full snapshot for the signed-in user:
+  // - ALL goals of both connected partners (tasks always remain 100% private)
   router.get('/sync', async (req, res) => {
     const db = getDb()
     const myId = req.user.id
@@ -125,12 +126,12 @@ export function createSyncRouter({ emitToPair }) {
     const partnerId = conn?.partner?.id ?? null
     const roomId = conn?.roomId ?? null
 
-    const goalsFilter = roomId
-      ? `owner_user_id.eq.${myId},pair_room_id.eq.${roomId}`
-      : `owner_user_id.eq.${myId}`
+    const goalFilters = [`owner_user_id.eq.${myId}`]
+    if (partnerId) goalFilters.push(`owner_user_id.eq.${partnerId}`)
+    if (roomId) goalFilters.push(`pair_room_id.eq.${roomId}`)
 
     const [goalsRes, tasksRes, betsRes, encRes, notifRes] = await Promise.all([
-      db.from('goals').select('*').or(goalsFilter),
+      db.from('goals').select('*').or(goalFilters.join(',')),
       db.from('tasks').select('*').eq('user_id', myId),
       db.from('bets').select('*').or(`challenger_id.eq.${myId},target_id.eq.${myId}`),
       roomId
@@ -149,16 +150,19 @@ export function createSyncRouter({ emitToPair }) {
         .limit(40),
     ])
 
+    // Every goal belonging to either partner (or shared between the couple) is visible.
+    // Personal tasks stay strictly private to `user_id = myId`.
     const visibleGoals = (goalsRes.data ?? []).filter((g) => {
       if (g.owner_user_id === myId) return true
-      if (g.is_shared_couple_goal && g.pair_room_id === roomId) return true
-      return g.owner_user_id === partnerId && g.visibility === 'shared'
+      if (g.is_shared_couple_goal && roomId && g.pair_room_id === roomId) return true
+      return Boolean(partnerId && g.owner_user_id === partnerId)
     })
 
     return res.json({
       user: safeUser(req.user),
       partner: conn?.partner ?? null,
       roomId,
+      partnerOnline: partnerId ? Boolean(isUserOnline?.(partnerId)) : false,
       goals: visibleGoals.map((g) => mapGoal(g, myId)),
       tasks: (tasksRes.data ?? []).map(mapTask),
       bets: (betsRes.data ?? []).map((b) => mapBet(b, myId)),
@@ -218,19 +222,17 @@ export function createSyncRouter({ emitToPair }) {
     const db = getDb()
     const conn = await getPartnerConnection(db, req.user.id)
     const isSharedCouple = parsed.data.owner === 'shared'
-    const visibility = isSharedCouple ? 'shared' : parsed.data.visibility
-
     const row = {
       id: parsed.data.id ?? uid('goal'),
       owner_user_id: req.user.id,
-      pair_room_id: visibility === 'shared' && conn ? conn.roomId : null,
+      pair_room_id: conn ? conn.roomId : null,
       is_shared_couple_goal: isSharedCouple,
       title: parsed.data.title,
       description: parsed.data.description,
       category: parsed.data.category,
       deadline: parsed.data.deadline,
       priority: parsed.data.priority,
-      visibility,
+      visibility: 'shared',
       progress: parsed.data.progress,
       milestones: parsed.data.milestones,
       notes: parsed.data.notes,
@@ -241,7 +243,56 @@ export function createSyncRouter({ emitToPair }) {
 
     const { data, error } = await db.from('goals').upsert(row).select('*').single()
     if (error) return res.status(500).json({ error: 'Could not save goal.' })
-    if (row.pair_room_id) emitToPair?.(row.pair_room_id, 'sync:updated', { scope: 'goals' })
+    if (conn) {
+      emitToPair?.(conn.roomId, 'sync:updated', { scope: 'goals' }, [
+        req.user.id,
+        conn.partner?.id,
+      ])
+    }
+    return res.status(201).json({ goal: mapGoal(data, req.user.id) })
+  })
+
+  // Allow either connected partner to leave a cheer/update on a goal
+  router.post('/goals/:id/updates', async (req, res) => {
+    const text = String(req.body?.text ?? '').trim()
+    if (!text) return res.status(400).json({ error: 'Update text is required.' })
+
+    const db = getDb()
+    const { data: existing } = await db
+      .from('goals')
+      .select('id, owner_user_id, pair_room_id, updates')
+      .eq('id', req.params.id)
+      .maybeSingle()
+    if (!existing) return res.status(404).json({ error: 'Goal not found.' })
+
+    const conn = await getPartnerConnection(db, req.user.id)
+    const allowed =
+      existing.owner_user_id === req.user.id ||
+      (conn?.partner && existing.owner_user_id === conn.partner.id) ||
+      (conn?.roomId && existing.pair_room_id === conn.roomId)
+    if (!allowed) return res.status(403).json({ error: 'Forbidden.' })
+
+    const updateEntry = {
+      id: req.body?.id ? String(req.body.id) : uid('gu'),
+      authorId: req.user.id,
+      text,
+      at: new Date().toISOString(),
+    }
+    const nextUpdates = [updateEntry, ...(existing.updates ?? [])].slice(0, 50)
+    const { data, error } = await db
+      .from('goals')
+      .update({ updates: nextUpdates, updated_at: new Date().toISOString() })
+      .eq('id', req.params.id)
+      .select('*')
+      .single()
+    if (error) return res.status(500).json({ error: 'Could not save update.' })
+
+    if (conn) {
+      emitToPair?.(conn.roomId, 'sync:updated', { scope: 'goals' }, [
+        req.user.id,
+        conn.partner?.id,
+      ])
+    }
     return res.status(201).json({ goal: mapGoal(data, req.user.id) })
   })
 
@@ -260,7 +311,14 @@ export function createSyncRouter({ emitToPair }) {
     if (!canDelete) return res.status(403).json({ error: 'Forbidden.' })
 
     await db.from('goals').delete().eq('id', req.params.id)
-    if (existing.pair_room_id) emitToPair?.(existing.pair_room_id, 'sync:updated', { scope: 'goals' })
+    if (conn) {
+      emitToPair?.(conn.roomId, 'sync:updated', { scope: 'goals' }, [
+        req.user.id,
+        conn.partner?.id,
+      ])
+    } else if (existing.pair_room_id) {
+      emitToPair?.(existing.pair_room_id, 'sync:updated', { scope: 'goals' })
+    }
     return res.json({ ok: true })
   })
 

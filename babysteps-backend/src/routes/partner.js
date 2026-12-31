@@ -185,6 +185,12 @@ export function createPartnerRouter({ emitToUser, emitToPair }) {
       .update({ status: 'accepted', responded_at: new Date().toISOString() })
       .eq('id', invite.id)
 
+    // Share all existing personal goals between the newly connected couple
+    await db
+      .from('goals')
+      .update({ pair_room_id: roomId, visibility: 'shared' })
+      .in('owner_user_id', [req.user.id, invite.inviter_id])
+
     await db.from('notifications').insert({
       id: uid('nt'),
       user_id: invite.inviter_id,
@@ -197,6 +203,8 @@ export function createPartnerRouter({ emitToUser, emitToPair }) {
     const conn = await getPartnerConnection(db, req.user.id)
     emitToUser?.(invite.inviter_id, 'partner:connected', { roomId, partnerId: req.user.id })
     emitToUser?.(req.user.id, 'partner:connected', { roomId, partnerId: invite.inviter_id })
+    emitToUser?.(invite.inviter_id, 'sync:updated', { scope: 'goals' })
+    emitToUser?.(req.user.id, 'sync:updated', { scope: 'goals' })
 
     return res.json({ ok: true, roomId, partner: conn?.partner ?? null })
   })
@@ -221,7 +229,15 @@ export function createPartnerRouter({ emitToUser, emitToPair }) {
     if (!conn) return res.json({ ok: true })
 
     await db.from('partner_connections').delete().eq('id', conn.connection.id)
-    emitToPair?.(conn.roomId, 'partner:disconnected', { byUserId: req.user.id })
+    await db
+      .from('goals')
+      .update({ pair_room_id: null })
+      .eq('pair_room_id', conn.roomId)
+      .eq('is_shared_couple_goal', false)
+    emitToPair?.(conn.roomId, 'partner:disconnected', { byUserId: req.user.id }, [
+      req.user.id,
+      conn.partner?.id,
+    ])
     return res.json({ ok: true })
   })
 

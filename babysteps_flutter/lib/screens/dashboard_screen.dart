@@ -25,10 +25,8 @@ class DashboardScreen extends StatelessWidget {
         state.goals.where((Goal g) => g.owner == Owner.me).toList();
     final List<Goal> sharedGoals =
         state.goals.where((Goal g) => g.owner == Owner.shared).toList();
-    final List<Goal> partnerGoals = state.goals
-        .where((Goal g) =>
-            g.owner == Owner.partner && g.visibility == VisibilityMode.shared)
-        .toList();
+    final List<Goal> partnerGoals =
+        state.goals.where((Goal g) => g.owner == Owner.partner).toList();
 
     final bool connected = state.partner.status == PartnerStatus.connected;
 

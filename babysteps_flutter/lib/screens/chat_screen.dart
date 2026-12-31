@@ -17,9 +17,21 @@ class ChatScreen extends StatefulWidget {
 class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _msgCtrl = TextEditingController();
   final ScrollController _scrollCtrl = ScrollController();
+  AppController? _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _ctrl = context.read<AppController>();
+      _ctrl?.onChatOpened();
+    });
+  }
 
   @override
   void dispose() {
+    _ctrl?.onChatClosed();
     _msgCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
@@ -101,7 +113,9 @@ class _ChatScreenState extends State<ChatScreen> {
                                 ? 'Connect a partner to chat'
                                 : ctrl.partnerOnline
                                     ? 'Online'
-                                    : 'Offline',
+                                    : (!ctrl.socketConnected
+                                        ? 'Reconnecting…'
+                                        : 'Offline'),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,
