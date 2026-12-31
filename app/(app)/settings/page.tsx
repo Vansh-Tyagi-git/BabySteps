@@ -24,8 +24,8 @@ const SECTIONS: { value: Section; label: string; icon: typeof User }[] = [
 ]
 
 const AVATAR_CHOICES = [
-  { src: '/images/avatar-vansh.png', label: 'Illustration A' },
-  { src: '/images/avatar-shona.png', label: 'Illustration B' },
+  { src: '/images/avatar-vansh.webp', label: 'Illustration A' },
+  { src: '/images/avatar-shona.webp', label: 'Illustration B' },
   { src: '', label: 'My initials' },
 ]
 

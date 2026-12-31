@@ -2,6 +2,7 @@ import { Server } from 'socket.io'
 import { config } from './config.js'
 import { getDb } from './db.js'
 import { authenticateToken } from './middleware/auth.js'
+import { sendPushToUser } from './push.js'
 import { getPartnerConnection, pruneRoomChatRelay, uid } from './utils.js'
 
 /**
@@ -202,6 +203,14 @@ export function attachSocketServer(httpServer) {
 
         broadcastChatMessage(msg, activeConn.partner.id)
         void pruneRoomChatRelay(db, activeConn.roomId, 200)
+        if (!partnerOnline) {
+          void sendPushToUser({
+            userId: activeConn.partner.id,
+            title: user.nickname || user.name || 'Your partner',
+            body: text,
+            data: { type: 'chat', roomId: activeConn.roomId },
+          })
+        }
         return ack?.({ ok: true, message: msg })
       } catch (err) {
         // eslint-disable-next-line no-console

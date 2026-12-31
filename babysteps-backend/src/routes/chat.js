@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { sendPushToUser } from '../push.js'
 import { getPartnerConnection, pruneRoomChatRelay, uid } from '../utils.js'
 
 const ackSchema = z.object({
@@ -102,6 +103,14 @@ export function createChatRouter({ isUserOnline, broadcastChatMessage } = {}) {
 
     broadcastChatMessage?.(msg, conn.partner.id)
     void pruneRoomChatRelay(db, conn.roomId, 200)
+    if (!partnerOnline) {
+      void sendPushToUser({
+        userId: conn.partner.id,
+        title: req.user.nickname || req.user.name || 'Your partner',
+        body: parsed.data.text,
+        data: { type: 'chat', roomId: conn.roomId },
+      })
+    }
     return res.status(201).json({ ok: true, message: msg, partnerOnline })
   })
 

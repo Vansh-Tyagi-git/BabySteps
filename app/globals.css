@@ -6,7 +6,7 @@
 
 @theme inline {
   --font-sans: var(--font-nunito), ui-sans-serif, system-ui, sans-serif;
-  --font-hand: var(--font-caveat), 'Segoe Print', cursive;
+  --font-hand: var(--font-amatic-sc), 'Segoe Print', cursive;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -149,12 +149,98 @@
   }
 }
 
+@keyframes walk-bounce {
+  0%,
+  25%,
+  50%,
+  75%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  12.5% {
+    transform: translate3d(4px, -10px, 0) rotate(1.6deg);
+  }
+  37.5% {
+    transform: translate3d(8px, -10px, 0) rotate(-1.6deg);
+  }
+  62.5% {
+    transform: translate3d(-4px, -10px, 0) rotate(-1.6deg);
+  }
+  87.5% {
+    transform: translate3d(-8px, -10px, 0) rotate(1.6deg);
+  }
+}
+
+@keyframes walk-path {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 56px;
+  }
+}
+
+@keyframes walk-heart {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.85);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translate3d(4px, -24px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-4px, -38px, 0) scale(0.9);
+  }
+}
+
+@keyframes walk-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
 @utility animate-float-soft {
   animation: float-soft 6s ease-in-out infinite;
 }
 
+@utility animate-walk-bounce {
+  animation: walk-bounce 1.4s ease-in-out infinite;
+}
+
+@utility animate-walk-path {
+  background-image: repeating-linear-gradient(
+    to right,
+    rgb(111 180 58 / 0.34) 0 12px,
+    transparent 12px 28px
+  );
+  background-size: 28px 3px;
+  background-repeat: repeat-x;
+  background-position: 0 center;
+  animation: walk-path 1.4s linear infinite;
+}
+
+@utility animate-walk-heart {
+  animation: walk-heart 1.4s ease-in-out infinite;
+}
+
+@utility animate-walk-progress {
+  animation: walk-progress 1.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-soft {
+  .animate-float-soft,
+  .animate-walk-bounce,
+  .animate-walk-path,
+  .animate-walk-heart,
+  .animate-walk-progress {
     animation: none;
   }
 }

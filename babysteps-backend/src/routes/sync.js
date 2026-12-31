@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { getDb } from '../db.js'
 import { requireAuth } from '../middleware/auth.js'
+import { sendPushToUser } from '../push.js'
 import { getPartnerConnection, safeUser, uid } from '../utils.js'
 
 const profilePatchSchema = z.object({
@@ -241,13 +242,29 @@ export function createSyncRouter({ emitToPair, isUserOnline }) {
       updated_at: new Date().toISOString(),
     }
 
+    const isNew = !parsed.data.id || (await db.from('goals').select('id').eq('id', row.id).maybeSingle()).data == null
     const { data, error } = await db.from('goals').upsert(row).select('*').single()
     if (error) return res.status(500).json({ error: 'Could not save goal.' })
     if (conn) {
-      emitToPair?.(conn.roomId, 'sync:updated', { scope: 'goals' }, [
-        req.user.id,
-        conn.partner?.id,
-      ])
+      emitToPair?.(
+        conn.roomId,
+        'sync:updated',
+        {
+          scope: 'goals',
+          action: isNew ? 'created' : 'updated',
+          byUserId: req.user.id,
+          title: row.title,
+        },
+        [req.user.id, conn.partner?.id],
+      )
+      if (isNew && conn.partner?.id) {
+        void sendPushToUser({
+          userId: conn.partner.id,
+          title: `${req.user.nickname || req.user.name} added a new dream!`,
+          body: row.title,
+          data: { type: 'goal', goalId: row.id },
+        })
+      }
     }
     return res.status(201).json({ goal: mapGoal(data, req.user.id) })
   })
@@ -288,10 +305,24 @@ export function createSyncRouter({ emitToPair, isUserOnline }) {
     if (error) return res.status(500).json({ error: 'Could not save update.' })
 
     if (conn) {
-      emitToPair?.(conn.roomId, 'sync:updated', { scope: 'goals' }, [
-        req.user.id,
-        conn.partner?.id,
-      ])
+      emitToPair?.(
+        conn.roomId,
+        'sync:updated',
+        {
+          scope: 'goal_update',
+          byUserId: req.user.id,
+          title: text.slice(0, 80),
+        },
+        [req.user.id, conn.partner?.id],
+      )
+      if (conn.partner?.id) {
+        void sendPushToUser({
+          userId: conn.partner.id,
+          title: `${req.user.nickname || req.user.name} cheered on a dream!`,
+          body: text.slice(0, 120),
+          data: { type: 'goal_update', goalId: req.params.id },
+        })
+      }
     }
     return res.status(201).json({ goal: mapGoal(data, req.user.id) })
   })
@@ -387,7 +418,22 @@ export function createSyncRouter({ emitToPair, isUserOnline }) {
 
     const { data, error } = await db.from('bets').insert(row).select('*').single()
     if (error) return res.status(500).json({ error: 'Could not create challenge.' })
-    if (conn?.roomId) emitToPair?.(conn.roomId, 'sync:updated', { scope: 'bets' })
+    if (conn?.roomId) {
+      emitToPair?.(
+        conn.roomId,
+        'sync:updated',
+        { scope: 'bets', byUserId: req.user.id, title: row.title },
+        [req.user.id, conn.partner?.id],
+      )
+      if (conn.partner?.id && targetId !== req.user.id) {
+        void sendPushToUser({
+          userId: conn.partner.id,
+          title: `New challenge from ${req.user.nickname || req.user.name}`,
+          body: row.title,
+          data: { type: 'bet', betId: row.id },
+        })
+      }
+    }
     return res.status(201).json({ bet: mapBet(data, req.user.id) })
   })
 
@@ -442,7 +488,20 @@ export function createSyncRouter({ emitToPair, isUserOnline }) {
       .select('*')
       .single()
     if (error) return res.status(500).json({ error: 'Could not send cheer.' })
-    emitToPair?.(conn.roomId, 'sync:updated', { scope: 'encouragements' })
+    emitToPair?.(
+      conn.roomId,
+      'sync:updated',
+      { scope: 'encouragements', byUserId: req.user.id, title: `${emoji} ${text}`.slice(0, 80) },
+      [req.user.id, conn.partner?.id],
+    )
+    if (conn.partner?.id) {
+      void sendPushToUser({
+        userId: conn.partner.id,
+        title: `${req.user.nickname || req.user.name} sent a cheer!`,
+        body: `${emoji} ${text}`.slice(0, 120),
+        data: { type: 'encouragement' },
+      })
+    }
     return res.status(201).json({ encouragement: data })
   })
 

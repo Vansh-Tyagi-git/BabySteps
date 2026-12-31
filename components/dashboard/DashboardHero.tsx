@@ -21,7 +21,7 @@ export function DashboardHero() {
   return (
     <section className="relative overflow-hidden rounded-3xl border border-white shadow-[0_30px_70px_-40px_rgba(118,81,165,0.65)]">
       <Image
-        src="/images/dashboard-banner.png"
+        src="/images/dashboard-banner.webp"
         alt="A couple sitting on a cloud under a starry lavender and pink sky with a shooting star"
         width={1493}
         height={640}

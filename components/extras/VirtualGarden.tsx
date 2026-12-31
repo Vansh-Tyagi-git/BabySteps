@@ -10,7 +10,7 @@ const FLOWER_COLORS = ['text-her', 'text-purple', 'text-mine', 'text-us', 'text-
 export function VirtualGarden() {
   const { state } = useApp()
 
-  const gardenGoals = state.goals.filter((goal) => goal.owner !== 'partner' || goal.visibility === 'shared')
+  const gardenGoals = state.goals
   const completedGoals = gardenGoals.filter((goal) => goal.progress >= 100)
   const completedTasks = state.tasks.filter((task) => task.completed)
   const doneMilestones = gardenGoals.reduce((count, goal) => count + goal.milestones.filter((milestone) => milestone.done).length, 0)

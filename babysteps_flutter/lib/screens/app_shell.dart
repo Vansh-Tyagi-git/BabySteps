@@ -96,38 +96,145 @@ class _AppShellState extends State<AppShell> {
       }
       return;
     }
+    final AppController appCtrl = context.read<AppController>();
     final bool? shouldLeave = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) {
-        return AlertDialog(
-          backgroundColor: AppColors.cream,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-          ),
-          title: const Text(
-            'Confirm leaving',
-            style: TextStyle(
-              fontWeight: FontWeight.w900,
-              color: AppColors.ink,
-            ),
-          ),
-          content: const Text(
-            'Are you sure you want to leave babysteps.?',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              color: AppColors.mutedFg,
-            ),
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Stay'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Leave'),
-            ),
-          ],
+        return Consumer<AppController>(
+          builder: (BuildContext _, AppController c, Widget? __) {
+            final bool uploading = c.isUploading;
+            final bool unsynced = c.hasUnsyncedData;
+            if (uploading) {
+              return AlertDialog(
+                backgroundColor: AppColors.cream,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                title: const Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: AppColors.her,
+                      ),
+                    ),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Data is uploading',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                content: const Text(
+                  'Please do not leave — your chats or recent changes are still being saved. Leaving now may cause data to be lost.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.mutedFg,
+                  ),
+                ),
+                actions: <Widget>[
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.destructive,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Leave anyway'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Wait & Stay'),
+                  ),
+                ],
+              );
+            }
+            if (unsynced) {
+              return AlertDialog(
+                backgroundColor: AppColors.cream,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                title: const Row(
+                  children: <Widget>[
+                    Icon(
+                      Icons.cloud_off_rounded,
+                      color: AppColors.destructive,
+                      size: 22,
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Unsaved data',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                content: const Text(
+                  'Some chats or changes have not been pushed to the server yet. Do not leave — your data may be lost.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.mutedFg,
+                  ),
+                ),
+                actions: <Widget>[
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.destructive,
+                    ),
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Leave anyway'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.pop(ctx, false);
+                      appCtrl.retryPendingSync();
+                    },
+                    child: const Text('Stay & Retry'),
+                  ),
+                ],
+              );
+            }
+            return AlertDialog(
+              backgroundColor: AppColors.cream,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              title: const Text(
+                'Confirm leaving',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: AppColors.ink,
+                ),
+              ),
+              content: const Text(
+                'Are you sure you want to leave babysteps.?',
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.mutedFg,
+                ),
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Stay'),
+                ),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Leave'),
+                ),
+              ],
+            );
+          },
         );
       },
     );

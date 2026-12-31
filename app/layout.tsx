@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Caveat, Nunito } from 'next/font/google'
+import { Amatic_SC, Nunito } from 'next/font/google'
 import './globals.css'
 import { AppProvider } from '@/lib/store'
 
@@ -10,10 +10,10 @@ const nunito = Nunito({
   weight: ['400', '500', '600', '700', '800', '900'],
 })
 
-const caveat = Caveat({
+const amaticSc = Amatic_SC({
   subsets: ['latin'],
-  variable: '--font-caveat',
-  weight: ['500', '600', '700'],
+  variable: '--font-amatic-sc',
+  weight: ['400', '700'],
 })
 
 export const metadata: Metadata = {
@@ -28,22 +28,13 @@ export const metadata: Metadata = {
     title: 'babysteps. — Little steps. Big dreams. Us.',
     description: 'Your dreams. My dreams. One little universe. Chase dreams, celebrate progress and grow together.',
     type: 'website',
-    images: ['/images/hero-couple.png'],
+    images: ['/images/hero-couple.webp'],
   },
   icons: {
     icon: [
-      {
-        url: '/icon-light-32x32.png',
-        media: '(prefers-color-scheme: light)',
-      },
-      {
-        url: '/icon-dark-32x32.png',
-        media: '(prefers-color-scheme: dark)',
-      },
-      {
-        url: '/icon.svg',
-        type: 'image/svg+xml',
-      },
+      { url: '/favicon.png', type: 'image/png' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
     ],
     apple: '/apple-icon.png',
   },
@@ -51,7 +42,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#fdf1f8',
+  themeColor: '#fff9f4',
   width: 'device-width',
   initialScale: 1,
 }
@@ -62,7 +53,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${nunito.variable} ${caveat.variable} bg-background`}>
+    <html lang="en" className={`${nunito.variable} ${amaticSc.variable} bg-background`}>
       <body className="min-h-dvh font-sans antialiased">
         <AppProvider>{children}</AppProvider>
         {process.env.NODE_ENV === 'production' && <Analytics />}

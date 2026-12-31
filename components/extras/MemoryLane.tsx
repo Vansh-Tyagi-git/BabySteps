@@ -8,10 +8,10 @@ import { useApp } from '@/lib/store'
 import { cn, formatDate, todayISO } from '@/lib/utils'
 
 const PHOTO_CHOICES = [
-  { src: '/images/hero-couple.png', label: 'Sunset picnic' },
+  { src: '/images/hero-couple.webp', label: 'Sunset picnic' },
   { src: '/images/login-sunset.webp', label: 'Rooftop evening' },
   { src: '/images/connect-couple.png', label: 'Cozy clouds' },
-  { src: '/images/dashboard-banner.png', label: 'Starry night' },
+  { src: '/images/dashboard-banner.webp', label: 'Starry night' },
 ]
 
 export function MemoryLane() {

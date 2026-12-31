@@ -11,6 +11,7 @@ import 'package:babysteps_app/services/api_config.dart';
 import 'package:babysteps_app/services/backend_service.dart';
 import 'package:babysteps_app/services/drive_backup_service.dart';
 import 'package:babysteps_app/services/notification_service.dart';
+import 'package:babysteps_app/services/push_service.dart';
 import 'package:babysteps_app/services/socket_service.dart';
 
 class AuthResult {
@@ -48,6 +49,11 @@ class AppController extends ChangeNotifier {
   Timer? _typingStopTimer;
   Timer? _chatPollTimer;
   bool _chatOpen = false;
+  bool _initialSyncDone = false;
+  final Set<String> _knownPartnerGoalIds = <String>{};
+  int _pendingUploads = 0;
+  bool _hasUnsyncedChanges = false;
+  final Set<String> _unsyncedMessageIds = <String>{};
   ToastEvent? _pendingToast;
   int _toastSeq = 0;
 
@@ -62,6 +68,12 @@ class AppController extends ChangeNotifier {
   bool get socketConnected => _socket.isConnected;
   bool get isLiveSession => _backend.hasSession;
   bool get driveBusy => _driveBusy;
+  int get pendingUploads => _pendingUploads;
+  bool get isUploading => _pendingUploads > 0;
+  bool get hasUnsyncedData =>
+      _pendingUploads > 0 ||
+      _unsyncedMessageIds.isNotEmpty ||
+      _hasUnsyncedChanges;
   String get apiUrl => _apiUrl;
   String? get roomId => _roomId;
   String? get lastDriveBackupAt => _lastDriveBackupAt;
@@ -117,7 +129,11 @@ class AppController extends ChangeNotifier {
         _state = createEmptyState();
       }
       unawaited(NotificationService.instance.init());
+      unawaited(PushService.instance.init());
       if (isLoggedIn) {
+        if (_currentUserId != null && _currentUserId!.isNotEmpty) {
+          unawaited(PushService.instance.loginUser(_currentUserId!));
+        }
         unawaited(NotificationService.instance.syncAllTaskReminders(
           _state.tasks,
           enabled: _state.settings.reminders,
@@ -166,16 +182,32 @@ class AppController extends ChangeNotifier {
       final String id = data['id'] as String? ?? uid('msg');
       final String senderId = data['senderId'] as String? ?? '';
       final String from = senderId == _currentUserId ? 'me' : 'partner';
-      if (_state.messages.any((ChatMessage m) => m.id == id)) return;
+      final String serverAt = data['at'] as String? ?? nowUtcIso();
+      _unsyncedMessageIds.remove(id);
+      final int existingIdx =
+          _state.messages.indexWhere((ChatMessage m) => m.id == id);
+      if (existingIdx >= 0) {
+        final ChatMessage existing = _state.messages[existingIdx];
+        if (existing.at != serverAt) {
+          final List<ChatMessage> updated = List<ChatMessage>.of(_state.messages);
+          updated[existingIdx] = existing.copyWith(at: serverAt);
+          _commit(_state.copyWith(messages: _sortMessages(updated)));
+        }
+        return;
+      }
       final ChatMessage msg = ChatMessage(
         id: id,
         from: from,
         text: data['text'] as String? ?? '',
-        at: data['at'] as String? ?? DateTime.now().toIso8601String(),
+        at: serverAt,
         seen: data['seen'] as bool? ?? false,
         reaction: data['reaction'] as String?,
       );
-      _commit(_state.copyWith(messages: <ChatMessage>[..._state.messages, msg]));
+      _commit(
+        _state.copyWith(
+          messages: _sortMessages(<ChatMessage>[..._state.messages, msg]),
+        ),
+      );
       if (from == 'partner') {
         unawaited(_backend.ackMessages(<String>[id]));
         if (_state.settings.inAppNotifications) {
@@ -206,7 +238,33 @@ class AppController extends ChangeNotifier {
       _commit(_state.copyWith(messages: updated));
     };
 
-    _socket.onSyncUpdated = (_) {
+    _socket.onSyncUpdated = (Map<String, dynamic> data) {
+      final String scope = data['scope'] as String? ?? 'all';
+      final String byUserId = data['byUserId'] as String? ?? '';
+      final String title = data['title'] as String? ?? '';
+      final String partnerName = _state.partner.nickname.isNotEmpty
+          ? _state.partner.nickname
+          : 'Your partner';
+      if (byUserId.isNotEmpty &&
+          byUserId != _currentUserId &&
+          _state.settings.inAppNotifications) {
+        if (scope == 'encouragements') {
+          unawaited(NotificationService.instance.showAlertNotification(
+            title: '$partnerName sent a cheer!',
+            body: title.isNotEmpty ? title : 'Open babysteps. to read it.',
+          ));
+        } else if (scope == 'bets') {
+          unawaited(NotificationService.instance.showAlertNotification(
+            title: 'New challenge from $partnerName',
+            body: title.isNotEmpty ? title : 'Open Bet Arena to respond.',
+          ));
+        } else if (scope == 'goal_update') {
+          unawaited(NotificationService.instance.showAlertNotification(
+            title: '$partnerName cheered on a dream!',
+            body: title.isNotEmpty ? title : 'Open babysteps. to see it.',
+          ));
+        }
+      }
       unawaited(syncFromBackend());
     };
 
@@ -343,6 +401,16 @@ class AppController extends ChangeNotifier {
                   AppNotification.fromJson(e as Map<String, dynamic>))
               .toList();
 
+      final List<Goal> newPartnerGoals = goals
+          .where((Goal g) =>
+              g.owner == Owner.partner && !_knownPartnerGoalIds.contains(g.id))
+          .toList();
+      _knownPartnerGoalIds
+        ..clear()
+        ..addAll(
+          goals.where((Goal g) => g.owner == Owner.partner).map((Goal g) => g.id),
+        );
+
       _commit(
         _state.copyWith(
           profile: userMap != null ? UserProfile.fromJson(userMap) : _state.profile,
@@ -355,6 +423,21 @@ class AppController extends ChangeNotifier {
           notifications: notifications,
         ),
       );
+
+      if (_initialSyncDone &&
+          newPartnerGoals.isNotEmpty &&
+          _state.settings.inAppNotifications) {
+        final String partnerName = _state.partner.nickname.isNotEmpty
+            ? _state.partner.nickname
+            : 'Your partner';
+        final Goal first = newPartnerGoals.first;
+        unawaited(NotificationService.instance.showAlertNotification(
+          title: newPartnerGoals.length == 1
+              ? '$partnerName added a new dream!'
+              : '$partnerName added ${newPartnerGoals.length} new dreams!',
+          body: first.title,
+        ));
+      }
       unawaited(NotificationService.instance.syncAllTaskReminders(
         _state.tasks,
         enabled: _state.settings.reminders,
@@ -366,9 +449,68 @@ class AppController extends ChangeNotifier {
 
       // Catch up any offline chat messages held in Supabase chat_relay
       await _refreshChatMessages();
+      _initialSyncDone = true;
+      _hasUnsyncedChanges = false;
     } catch (_) {
       // Offline: keep cached local state.
     }
+  }
+
+  List<ChatMessage> _sortMessages(List<ChatMessage> list) {
+    final List<ChatMessage> sorted = List<ChatMessage>.of(list);
+    sorted.sort((ChatMessage a, ChatMessage b) {
+      final int cmp = compareIsoTimestamps(a.at, b.at);
+      return cmp != 0 ? cmp : a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
+  Future<void> _trackUpload(
+    Future<void> Function() task, {
+    bool markUnsyncedOnError = true,
+  }) async {
+    _pendingUploads += 1;
+    notifyListeners();
+    try {
+      await task();
+    } catch (_) {
+      if (markUnsyncedOnError) {
+        _hasUnsyncedChanges = true;
+      }
+    } finally {
+      _pendingUploads = (_pendingUploads - 1).clamp(0, 999999);
+      notifyListeners();
+    }
+  }
+
+  Future<void> retryPendingSync() async {
+    if (!isLiveSession) return;
+    final List<String> pendingMsgIds = _unsyncedMessageIds.toList();
+    for (final String msgId in pendingMsgIds) {
+      final int idx =
+          _state.messages.indexWhere((ChatMessage m) => m.id == msgId);
+      if (idx < 0) {
+        _unsyncedMessageIds.remove(msgId);
+        continue;
+      }
+      final ChatMessage msg = _state.messages[idx];
+      await _trackUpload(() async {
+        final Map<String, dynamic> res =
+            await _backend.sendChatMessage(id: msg.id, text: msg.text);
+        _unsyncedMessageIds.remove(msg.id);
+        final Map<String, dynamic>? saved =
+            res['message'] as Map<String, dynamic>?;
+        final String? serverAt = saved?['at'] as String?;
+        if (serverAt != null && serverAt != msg.at) {
+          final List<ChatMessage> updated = _state.messages
+              .map((ChatMessage m) =>
+                  m.id == msg.id ? m.copyWith(at: serverAt) : m)
+              .toList();
+          _commit(_state.copyWith(messages: _sortMessages(updated)));
+        }
+      }, markUnsyncedOnError: false);
+    }
+    await syncFromBackend();
   }
 
   Future<void> _refreshChatMessages() async {
@@ -391,14 +533,21 @@ class AppController extends ChangeNotifier {
           for (final ChatMessage m in _state.messages) m.id: m,
         };
         bool changed = false;
+        final List<ChatMessage> newPartnerMsgs = <ChatMessage>[];
         for (final ChatMessage incoming in relayMsgs) {
+          _unsyncedMessageIds.remove(incoming.id);
           final ChatMessage? existing = byId[incoming.id];
           if (existing == null) {
             byId[incoming.id] = incoming;
             changed = true;
-          } else if ((incoming.seen && !existing.seen) ||
+            if (incoming.from == 'partner') {
+              newPartnerMsgs.add(incoming);
+            }
+          } else if (existing.at != incoming.at ||
+              (incoming.seen && !existing.seen) ||
               incoming.reaction != existing.reaction) {
             byId[incoming.id] = existing.copyWith(
+              at: incoming.at,
               seen: existing.seen || incoming.seen,
               reaction: incoming.reaction ?? existing.reaction,
             );
@@ -406,11 +555,18 @@ class AppController extends ChangeNotifier {
           }
         }
         if (changed) {
-          final List<ChatMessage> merged = byId.values.toList()
-            ..sort((ChatMessage a, ChatMessage b) => a.at.compareTo(b.at));
+          final List<ChatMessage> merged = _sortMessages(byId.values.toList());
           _commit(_state.copyWith(messages: merged));
           if (_chatOpen) {
             markMessagesSeen();
+          } else if (_initialSyncDone &&
+              newPartnerMsgs.isNotEmpty &&
+              _state.settings.inAppNotifications) {
+            final ChatMessage latest = newPartnerMsgs.last;
+            unawaited(NotificationService.instance.showChatNotification(
+              senderName: _state.partner.nickname,
+              message: latest.text,
+            ));
           }
         }
       }
@@ -488,6 +644,9 @@ class AppController extends ChangeNotifier {
     );
     _commit(fresh);
     _connectSocket();
+    if (_currentUserId != null && _currentUserId!.isNotEmpty) {
+      unawaited(PushService.instance.loginUser(_currentUserId!));
+    }
   }
 
   Future<void> backupChatsToDrive() async {
@@ -515,10 +674,10 @@ class AppController extends ChangeNotifier {
     if (res.ok && res.messages != null) {
       final Set<String> ids =
           _state.messages.map((ChatMessage m) => m.id).toSet();
-      final List<ChatMessage> merged = <ChatMessage>[
+      final List<ChatMessage> merged = _sortMessages(<ChatMessage>[
         ..._state.messages,
         ...res.messages!.where((ChatMessage m) => !ids.contains(m.id)),
-      ]..sort((ChatMessage a, ChatMessage b) => a.at.compareTo(b.at));
+      ]);
       _commit(_state.copyWith(messages: merged));
     }
     _emitToast(res.message, isSuccess: res.ok);
@@ -581,6 +740,12 @@ class AppController extends ChangeNotifier {
       enabled: false,
       streak: 0,
     ));
+    unawaited(PushService.instance.logoutUser());
+    _unsyncedMessageIds.clear();
+    _knownPartnerGoalIds.clear();
+    _initialSyncDone = false;
+    _hasUnsyncedChanges = false;
+    _pendingUploads = 0;
     _currentUserId = null;
     _roomId = null;
     _partnerId = null;
@@ -594,23 +759,17 @@ class AppController extends ChangeNotifier {
 
   Future<void> _pushGoal(Goal goal) async {
     if (!isLiveSession || goal.owner == Owner.partner) return;
-    try {
-      await _backend.upsertGoal(goal.toJson());
-    } catch (_) {}
+    await _trackUpload(() => _backend.upsertGoal(goal.toJson()));
   }
 
   Future<void> _pushTask(TaskItem task) async {
     if (!isLiveSession) return;
-    try {
-      await _backend.upsertTask(task.toJson());
-    } catch (_) {}
+    await _trackUpload(() => _backend.upsertTask(task.toJson()));
   }
 
   Future<void> _pushBetPatch(String id, Map<String, dynamic> patch) async {
     if (!isLiveSession) return;
-    try {
-      await _backend.patchBet(id, patch);
-    } catch (_) {}
+    await _trackUpload(() => _backend.patchBet(id, patch));
   }
 
   Future<void> refreshInvites() async {
@@ -687,12 +846,12 @@ class AppController extends ChangeNotifier {
     );
     if (isLiveSession) {
       unawaited(
-        _backend
-            .updateProfile(<String, dynamic>{
-              'name': updated.name,
-              'nickname': updated.nickname,
-            })
-            .catchError((_) {}),
+        _trackUpload(
+          () => _backend.updateProfile(<String, dynamic>{
+            'name': updated.name,
+            'nickname': updated.nickname,
+          }),
+        ),
       );
     }
   }
@@ -774,7 +933,7 @@ class AppController extends ChangeNotifier {
       streak: _state.streak,
     ));
     if (isLiveSession) {
-      unawaited(_backend.updateSettings(settings.toJson()).catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.updateSettings(settings.toJson())));
     }
   }
 
@@ -829,7 +988,7 @@ class AppController extends ChangeNotifier {
       toastMessage: 'Goal removed.',
     );
     if (isLiveSession) {
-      unawaited(_backend.deleteGoal(id).catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.deleteGoal(id)));
     }
   }
 
@@ -931,9 +1090,13 @@ class AppController extends ChangeNotifier {
     );
     if (isLiveSession) {
       unawaited(
-        _backend
-            .addGoalUpdate(goalId: goalId, id: update.id, text: clean)
-            .catchError((_) {}),
+        _trackUpload(
+          () => _backend.addGoalUpdate(
+            goalId: goalId,
+            id: update.id,
+            text: clean,
+          ),
+        ),
       );
     } else if (updatedGoal != null) {
       unawaited(_pushGoal(updatedGoal!));
@@ -987,7 +1150,7 @@ class AppController extends ChangeNotifier {
     );
     unawaited(NotificationService.instance.cancelTaskReminder(id));
     if (isLiveSession) {
-      unawaited(_backend.deleteTask(id).catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.deleteTask(id)));
     }
   }
 
@@ -1100,7 +1263,7 @@ class AppController extends ChangeNotifier {
       isSuccess: true,
     );
     if (isLiveSession) {
-      unawaited(_backend.createBet(bet.toJson()).catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.createBet(bet.toJson())));
     }
   }
 
@@ -1257,26 +1420,53 @@ class AppController extends ChangeNotifier {
       id: id,
       from: 'me',
       text: clean,
-      at: DateTime.now().toIso8601String(),
+      at: nowUtcIso(),
       seen: false,
       reaction: null,
     );
-    _commit(_state.copyWith(messages: <ChatMessage>[..._state.messages, msg]));
+    _commit(
+      _state.copyWith(
+        messages: _sortMessages(<ChatMessage>[..._state.messages, msg]),
+      ),
+    );
 
     if (isLiveSession) {
       _socket.sendTyping(false);
+      _unsyncedMessageIds.add(id);
+      _pendingUploads += 1;
+      notifyListeners();
       bool settled = false;
-      Future<void> sendViaRest() async {
+
+      void finishUpload({required bool ok, String? serverAt}) {
         if (settled) return;
         settled = true;
+        if (ok) {
+          _unsyncedMessageIds.remove(id);
+          if (serverAt != null) {
+            final List<ChatMessage> updated = _state.messages
+                .map((ChatMessage m) =>
+                    m.id == id ? m.copyWith(at: serverAt) : m)
+                .toList();
+            _commit(_state.copyWith(messages: _sortMessages(updated)));
+          }
+        }
+        _pendingUploads = (_pendingUploads - 1).clamp(0, 999999);
+        notifyListeners();
+      }
+
+      Future<void> sendViaRest() async {
+        if (settled) return;
         try {
           final Map<String, dynamic> res =
               await _backend.sendChatMessage(id: id, text: clean);
           if (res.containsKey('partnerOnline')) {
             _partnerOnline = res['partnerOnline'] as bool? ?? false;
-            notifyListeners();
           }
+          final Map<String, dynamic>? saved =
+              res['message'] as Map<String, dynamic>?;
+          finishUpload(ok: true, serverAt: saved?['at'] as String?);
         } catch (_) {
+          finishUpload(ok: false);
           _emitToast('Could not send message. Check your internet connection.');
         }
       }
@@ -1292,7 +1482,7 @@ class AppController extends ChangeNotifier {
           onAck: (bool ok) {
             fallbackTimer.cancel();
             if (ok) {
-              settled = true;
+              finishUpload(ok: true);
             } else {
               unawaited(sendViaRest());
             }
@@ -1325,7 +1515,7 @@ class AppController extends ChangeNotifier {
         .toList();
     _commit(_state.copyWith(notifications: items));
     if (isLiveSession) {
-      unawaited(_backend.markNotificationRead(id).catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.markNotificationRead(id)));
     }
   }
 
@@ -1334,7 +1524,7 @@ class AppController extends ChangeNotifier {
         _state.notifications.map((AppNotification n) => n.copyWith(read: true)).toList();
     _commit(_state.copyWith(notifications: items), toastMessage: 'All caught up.');
     if (isLiveSession) {
-      unawaited(_backend.markAllNotificationsRead().catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.markAllNotificationsRead()));
     }
   }
 
@@ -1347,7 +1537,7 @@ class AppController extends ChangeNotifier {
       id: uid('enc'),
       text: clean,
       emoji: emoji,
-      at: DateTime.now().toIso8601String(),
+      at: nowUtcIso(),
     );
     _commit(
       _state.copyWith(
@@ -1357,8 +1547,16 @@ class AppController extends ChangeNotifier {
       isSuccess: true,
     );
     if (isLiveSession) {
-      unawaited(_backend.sendEncouragement(clean, emoji).catchError((_) {}));
+      unawaited(_trackUpload(() => _backend.sendEncouragement(clean, emoji)));
     }
+  }
+
+  Future<void> sendTestNotification() async {
+    await NotificationService.instance.showAlertNotification(
+      title: 'babysteps. notifications are working!',
+      body: 'You will get alerts for new dreams, cheers, and partner chats.',
+    );
+    _emitToast('Test notification sent! Check your notification shade.', isSuccess: true);
   }
 
   void showInfo(String message) => _emitToast(message);

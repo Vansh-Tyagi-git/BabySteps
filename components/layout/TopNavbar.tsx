@@ -61,7 +61,7 @@ function SearchBox() {
     const items: { id: string; title: string; meta: string; href: string; Icon: typeof Search }[] = []
 
     for (const goal of state.goals) {
-      if (goal.owner === 'partner' && (!connected || goal.visibility !== 'shared')) continue
+      if (goal.owner === 'partner' && !connected) continue
       if (!goal.title.toLowerCase().includes(q) && !goal.description.toLowerCase().includes(q)) continue
       items.push({
         id: goal.id,

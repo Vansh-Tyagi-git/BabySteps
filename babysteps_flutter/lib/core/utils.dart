@@ -82,6 +82,17 @@ String formatDue(String date) {
   return 'Due: ${formatDate(date)}';
 }
 
+String nowUtcIso() => DateTime.now().toUtc().toIso8601String();
+
+int parseIsoMillis(String iso) =>
+    DateTime.tryParse(iso)?.toUtc().millisecondsSinceEpoch ?? 0;
+
+/// Compares two ISO timestamps by actual UTC instant (immune to mixed local/UTC strings).
+int compareIsoTimestamps(String a, String b) {
+  final int diff = parseIsoMillis(a).compareTo(parseIsoMillis(b));
+  return diff;
+}
+
 String formatTime(String iso) {
   final DateTime d = DateTime.tryParse(iso)?.toLocal() ?? DateTime.now();
   final int hour12 = d.hour % 12 == 0 ? 12 : d.hour % 12;

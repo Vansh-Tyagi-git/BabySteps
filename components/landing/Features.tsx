@@ -46,7 +46,7 @@ export function Features() {
         <div className="mx-auto max-w-6xl px-5 sm:px-8">
           <motion.div {...reveal} className="relative overflow-hidden rounded-[2rem] border-[6px] border-white bg-lav-soft shadow-[0_40px_80px_-48px_rgba(118,81,165,0.7)]">
             <Image
-              src="/images/dashboard-banner.png"
+              src="/images/dashboard-banner.webp"
               alt="A couple sitting on a cloud under a starry lavender sky in the babysteps dashboard banner"
               width={1493}
               height={640}

@@ -7,7 +7,7 @@ typedef ReadReceiptCallback = void Function(List<String> messageIds);
 typedef ReactionCallback = void Function(String messageId, String? emoji);
 typedef PresenceCallback = void Function(String userId, bool online);
 typedef RoomJoinedCallback = void Function(String? roomId, bool partnerOnline);
-typedef SyncCallback = void Function(String scope);
+typedef SyncCallback = void Function(Map<String, dynamic> data);
 typedef VoidEventCallback = void Function();
 
 /// Real-time Socket.IO client for private couple rooms (`pair:<idA>:<idB>`).
@@ -134,7 +134,9 @@ class SocketService {
 
     socket.on('sync:updated', (dynamic data) {
       if (data is Map) {
-        onSyncUpdated?.call(data['scope'] as String? ?? 'all');
+        onSyncUpdated?.call(Map<String, dynamic>.from(data));
+      } else {
+        onSyncUpdated?.call(const <String, dynamic>{'scope': 'all'});
       }
     });
 

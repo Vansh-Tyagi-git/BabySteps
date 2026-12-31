@@ -63,6 +63,12 @@ export function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
 }
 
+export function compareIsoTimestamps(a: string, b: string) {
+  const ta = Date.parse(a)
+  const tb = Date.parse(b)
+  return (Number.isNaN(ta) ? 0 : ta) - (Number.isNaN(tb) ? 0 : tb)
+}
+
 export function relativeDay(iso: string) {
   const diff = Math.round((toDate(todayISO()).getTime() - toDate(iso).getTime()) / 86_400_000)
   if (diff <= 0) return 'Today'

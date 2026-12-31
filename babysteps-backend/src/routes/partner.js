@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { getDb } from '../db.js'
 import { sendPartnerInviteEmail } from '../mailer.js'
 import { requireAuth } from '../middleware/auth.js'
+import { sendPushToUser } from '../push.js'
 import {
   buildPairRoomId,
   getPartnerConnection,
@@ -119,6 +120,12 @@ export function createPartnerRouter({ emitToUser, emitToPair }) {
         read: false,
       })
       emitToUser?.(invitee.id, 'partner:invite', { invite })
+      void sendPushToUser({
+        userId: invitee.id,
+        title: 'New partner invitation',
+        body: `${req.user.nickname || req.user.name} invited you to connect on babysteps.!`,
+        data: { type: 'invite' },
+      })
     }
 
     // Send real invitation email if SMTP is configured in .env
@@ -205,6 +212,12 @@ export function createPartnerRouter({ emitToUser, emitToPair }) {
     emitToUser?.(req.user.id, 'partner:connected', { roomId, partnerId: invite.inviter_id })
     emitToUser?.(invite.inviter_id, 'sync:updated', { scope: 'goals' })
     emitToUser?.(req.user.id, 'sync:updated', { scope: 'goals' })
+    void sendPushToUser({
+      userId: invite.inviter_id,
+      title: 'Partner connected!',
+      body: `${req.user.nickname || req.user.name} accepted your invitation on babysteps.!`,
+      data: { type: 'partner_connected' },
+    })
 
     return res.json({ ok: true, roomId, partner: conn?.partner ?? null })
   })

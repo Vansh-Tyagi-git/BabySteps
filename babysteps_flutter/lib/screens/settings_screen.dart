@@ -181,6 +181,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onChanged: (bool v) =>
                     ctrl.updateSettings(settings.copyWith(reminders: v)),
               ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: ctrl.sendTestNotification,
+                icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                label: const Text('Send test notification'),
+              ),
             ],
           ),
         ),

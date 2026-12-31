@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Avatar } from '@/components/shared/ui'
 import { useApp } from '@/lib/store'
 import type { Message } from '@/lib/types'
-import { cn, formatTime, todayISO } from '@/lib/utils'
+import { cn, compareIsoTimestamps, formatTime, todayISO } from '@/lib/utils'
 
 const QUICK_EMOJIS = ['😊', '💗', '🥰', '😂', '🎉', '🌸', '✨', '🙌', '🥺', '🔥']
 const REACTIONS = ['❤️', '😂', '🥹', '⭐']
@@ -23,7 +23,7 @@ function dayLabel(iso: string) {
 }
 
 export function ChatWindow() {
-  const { state, typing, sendMessage, reactToMessage, toast } = useApp()
+  const { state, typing, isLiveSession, partnerOnline, onChatOpened, onChatClosed, sendMessage, reactToMessage, toast } = useApp()
   const [draft, setDraft] = useState('')
   const [emojiOpen, setEmojiOpen] = useState(false)
   const [reactionFor, setReactionFor] = useState<string | null>(null)
@@ -34,9 +34,18 @@ export function ChatWindow() {
   const connected = state.partner.status === 'connected'
   const partnerName = state.partner.nickname || 'Partner'
   const myName = state.profile.nickname || state.profile.name
-  const messages = state.messages
+  const messages = [...state.messages].sort((a, b) => {
+    const cmp = compareIsoTimestamps(a.at, b.at)
+    return cmp !== 0 ? cmp : a.id.localeCompare(b.id)
+  })
   const lastMine = [...messages].reverse().find((message) => message.from === 'me')
   const sharedCount = state.goals.filter((goal) => goal.owner === 'shared').length
+
+  useEffect(() => {
+    onChatOpened()
+    return () => onChatClosed()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const list = listRef.current
@@ -164,7 +173,15 @@ export function ChatWindow() {
             <div className="flex items-center gap-3 rounded-2xl border border-white bg-white p-3 shadow-[0_12px_30px_-24px_rgba(118,81,165,0.6)]">
               <span className="relative">
                 <Avatar src={state.partner.avatar} name={partnerName} size="md" />
-                {connected && <span className="absolute -right-0.5 -bottom-0.5 size-3 rounded-full bg-us-bar ring-2 ring-white" aria-hidden />}
+                {connected && (
+                  <span
+                    className={cn(
+                      'absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-white',
+                      partnerOnline ? 'bg-us-bar' : 'bg-muted-foreground/50',
+                    )}
+                    aria-hidden
+                  />
+                )}
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-extrabold text-ink">{connected ? partnerName : 'No partner yet'}</p>
@@ -189,7 +206,9 @@ export function ChatWindow() {
 
             <div className="mt-4 rounded-2xl bg-lav-soft/70 p-3">
               <p className="text-xs leading-relaxed font-semibold text-purple-deep">
-                Demo mode: messages live in this browser only. Supabase Realtime will power live chat and read receipts once the backend is connected.
+                {isLiveSession
+                  ? 'Live chat synced with your partner’s babysteps. app. Messages refresh automatically.'
+                  : 'Sign in with your babysteps. account to send and receive real messages with your partner.'}
               </p>
             </div>
           </div>
@@ -211,12 +230,28 @@ export function ChatWindow() {
           <header className="flex items-center gap-3 border-b border-border/70 bg-white/80 px-4 py-3">
             <span className="relative">
               <Avatar src={connected ? state.partner.avatar : undefined} name={partnerName} size="sm" />
-              {connected && <span className="absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full bg-us-bar ring-2 ring-white" aria-hidden />}
+              {connected && (
+                <span
+                  className={cn(
+                    'absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-white',
+                    partnerOnline ? 'bg-us-bar' : 'bg-muted-foreground/50',
+                  )}
+                  aria-hidden
+                />
+              )}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-extrabold text-ink">{connected ? partnerName : 'Your private chat'}</p>
               <p className="text-[11px] font-semibold text-muted-foreground" aria-live="polite">
-                {typing ? `${partnerName} is typing…` : connected ? 'Online · your messages stay between you two' : 'Connect a partner to start chatting'}
+                {typing
+                  ? `${partnerName} is typing…`
+                  : !connected
+                    ? 'Connect a partner to start chatting'
+                    : !isLiveSession
+                      ? 'Sign in to enable live chat'
+                      : partnerOnline
+                        ? 'Online · your messages stay between you two'
+                        : 'Offline · messages will deliver when they open the app'}
               </p>
             </div>
             <span className="grid size-9 place-items-center rounded-full bg-her-soft text-her-deep">
@@ -387,7 +422,7 @@ export function ChatWindow() {
                   </form>
                 </div>
                 <p className="mt-1.5 px-1 text-[10px] font-semibold text-muted-foreground">
-                  Enter to send · images up to 350 KB are kept in this demo
+                  Enter to send · synced live with the babysteps. mobile app
                 </p>
               </div>
             </>

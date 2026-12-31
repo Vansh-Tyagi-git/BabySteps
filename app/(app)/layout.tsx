@@ -1,29 +1,17 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Heart } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { MobileNav } from '@/components/layout/MobileNav'
 import { TopNavbar } from '@/components/layout/TopNavbar'
-import { Logo } from '@/components/shared/Logo'
+import { WalkingSplash } from '@/components/shared/WalkingSplash'
 import { NAV_ITEMS } from '@/lib/nav'
 import { useApp } from '@/lib/store'
 
 export function AppLoading() {
-  return (
-    <div className="auth-canvas grid min-h-dvh place-items-center px-6">
-      <div className="flex flex-col items-center gap-4 text-center">
-        <Logo href="/" size="lg" />
-        <p className="flex items-center gap-1.5 text-sm font-bold text-purple">
-          Wrapping up a little universe
-          <Heart className="size-3.5 animate-pulse text-her" fill="currentColor" aria-hidden />
-        </p>
-        <span className="sr-only">Loading</span>
-      </div>
-    </div>
-  )
+  return <WalkingSplash />
 }
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {

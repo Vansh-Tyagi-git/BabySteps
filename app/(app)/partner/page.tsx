@@ -28,7 +28,7 @@ export default function PartnerPage() {
   const myName = state.profile.nickname || state.profile.name
 
   const partnerGoals = useMemo(
-    () => state.goals.filter((goal) => goal.owner === 'partner' && goal.visibility === 'shared'),
+    () => state.goals.filter((goal) => goal.owner === 'partner'),
     [state.goals],
   )
   const overall = averageProgress(partnerGoals)
@@ -98,7 +98,7 @@ export default function PartnerPage() {
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <span className="relative shrink-0">
-              <Avatar src={partner.avatar || '/images/avatar-shona.png'} name={partnerName} size="xl" className="ring-4" />
+              <Avatar src={partner.avatar || '/images/avatar-shona.webp'} name={partnerName} size="xl" className="ring-4" />
               <span className="absolute -right-1 -bottom-1 grid size-7 place-items-center rounded-full bg-her text-white ring-2 ring-white">
                 <Heart className="size-3.5" fill="currentColor" aria-hidden />
               </span>
@@ -109,10 +109,10 @@ export default function PartnerPage() {
                 <Pill tone="pink">Connected</Pill>
               </div>
               <p className="mt-1 text-sm font-semibold text-muted-foreground">
-                {partnerGoals.length} shared goal{partnerGoals.length === 1 ? '' : 's'} · {overall}% average progress · {completed} win{completed === 1 ? '' : 's'}
+                {partnerGoals.length} goal{partnerGoals.length === 1 ? '' : 's'} · {overall}% average progress · {completed} win{completed === 1 ? '' : 's'}
               </p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-purple-deep">
-                <Lock className="size-3.5" aria-hidden /> Private goals are never shown here
+                <Lock className="size-3.5" aria-hidden /> Personal tasks stay private to each of you
               </p>
             </div>
           </div>

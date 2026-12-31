@@ -65,7 +65,7 @@ export function Hero() {
         >
           <div className="relative overflow-hidden rounded-[2rem] border-[6px] border-white bg-lav-soft shadow-[0_44px_90px_-44px_rgba(118,81,165,0.65)]">
             <Image
-              src="/images/hero-couple.png"
+              src="/images/hero-couple.webp"
               alt="Illustration of a couple sitting on a flower-covered hill watching a pastel sunset together, with a sleeping kitten beside them"
               width={1344}
               height={756}

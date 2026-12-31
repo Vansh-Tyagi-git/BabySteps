@@ -158,7 +158,7 @@ class GoalUpdate {
         id: json['id'] as String? ?? '',
         author: json['author'] as String? ?? 'me',
         text: json['text'] as String? ?? '',
-        at: json['at'] as String? ?? DateTime.now().toIso8601String(),
+        at: json['at'] as String? ?? DateTime.now().toUtc().toIso8601String(),
       );
 }
 
@@ -480,11 +480,16 @@ class ChatMessage {
   final bool seen;
   final String? reaction;
 
-  ChatMessage copyWith({bool? seen, Object? reaction = _sentinel}) => ChatMessage(
+  ChatMessage copyWith({
+    String? at,
+    bool? seen,
+    Object? reaction = _sentinel,
+  }) =>
+      ChatMessage(
         id: id,
         from: from,
         text: text,
-        at: at,
+        at: at ?? this.at,
         seen: seen ?? this.seen,
         reaction: reaction == _sentinel ? this.reaction : reaction as String?,
       );
@@ -502,7 +507,7 @@ class ChatMessage {
         id: json['id'] as String? ?? '',
         from: json['from'] as String? ?? 'me',
         text: json['text'] as String? ?? '',
-        at: json['at'] as String? ?? DateTime.now().toIso8601String(),
+        at: json['at'] as String? ?? DateTime.now().toUtc().toIso8601String(),
         seen: json['seen'] as bool? ?? false,
         reaction: json['reaction'] as String?,
       );
@@ -548,7 +553,7 @@ class AppNotification {
         text: json['text'] as String? ?? '',
         kind: _enumByName(
             NotificationKind.values, json['kind'] as String?, NotificationKind.goal),
-        at: json['at'] as String? ?? DateTime.now().toIso8601String(),
+        at: json['at'] as String? ?? DateTime.now().toUtc().toIso8601String(),
         read: json['read'] as bool? ?? false,
         route: json['route'] as String? ?? '/dashboard',
       );
@@ -578,7 +583,7 @@ class Encouragement {
         id: json['id'] as String? ?? '',
         text: json['text'] as String? ?? '',
         emoji: json['emoji'] as String? ?? '❤️',
-        at: json['at'] as String? ?? DateTime.now().toIso8601String(),
+        at: json['at'] as String? ?? DateTime.now().toUtc().toIso8601String(),
       );
 }
 

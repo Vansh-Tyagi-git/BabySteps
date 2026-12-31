@@ -84,14 +84,14 @@ export const DEMO_PARTNER: PartnerState = {
   nickname: 'Shona',
   name: 'Shona',
   pronouns: '',
-  avatar: '/images/avatar-shona.png',
+  avatar: '/images/avatar-shona.webp',
   invitedAt: null,
 }
 
 export const DEMO_PROFILE: Profile = {
   name: 'Vansh',
   email: DEMO_EMAIL,
-  avatar: '/images/avatar-vansh.png',
+  avatar: '/images/avatar-vansh.webp',
   nickname: 'Vansh',
 }
 
@@ -598,7 +598,7 @@ function buildDemoMemories(): MemoryItem[] {
       title: 'Our first sunset picnic',
       note: 'Blanket, too many sandwiches, and the best sky we had ever seen.',
       date: addDays(-35),
-      image: '/images/hero-couple.png',
+      image: '/images/hero-couple.webp',
       createdBy: 'me',
     },
     {
@@ -622,7 +622,7 @@ function buildDemoMemories(): MemoryItem[] {
       title: 'Under the shooting stars',
       note: 'We stayed until we ran out of wishes.',
       date: addDays(-14),
-      image: '/images/dashboard-banner.png',
+      image: '/images/dashboard-banner.webp',
       createdBy: 'partner',
     },
   ]

@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { PronounPicker } from '@/components/partner/PronounPicker'
 import { Logo } from '@/components/shared/Logo'
+import { WalkingSplash } from '@/components/shared/WalkingSplash'
 import { Avatar, Pill, primaryButton, softButton } from '@/components/shared/ui'
 import { partnerPronounLabel } from '@/lib/partner'
 import { useApp } from '@/lib/store'
@@ -60,7 +61,7 @@ export default function ConnectPage() {
     }
   }, [hydrated, state.session, state.partner, router, setValue])
 
-  if (!hydrated || !state.session) return <div className="auth-canvas min-h-dvh" />
+  if (!hydrated || !state.session) return <WalkingSplash />
 
   const nicknameField = register('nickname')
   const { ref: nicknameRegisterRef, ...nicknameRest } = nicknameField

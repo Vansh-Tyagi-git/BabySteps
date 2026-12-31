@@ -57,7 +57,11 @@ class _ChatScreenState extends State<ChatScreen> {
   Widget build(BuildContext context) {
     final AppController ctrl = context.watch<AppController>();
     final PartnerState partner = ctrl.state.partner;
-    final List<ChatMessage> messages = ctrl.state.messages;
+    final List<ChatMessage> messages = List<ChatMessage>.of(ctrl.state.messages)
+      ..sort((ChatMessage a, ChatMessage b) {
+        final int t = compareIsoTimestamps(a.at, b.at);
+        return t != 0 ? t : a.id.compareTo(b.id);
+      });
 
     return Column(
       children: <Widget>[

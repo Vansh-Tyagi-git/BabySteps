@@ -9,6 +9,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { AuthLayout, authCardClass, authInputClass } from '@/components/auth/AuthLayout'
 import { primaryButton } from '@/components/shared/ui'
+import { loginWithBackend } from '@/lib/api'
 import { DEMO_EMAIL, DEMO_PASSWORD } from '@/lib/mock-data'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -16,7 +17,7 @@ import { loginSchema, resetPasswordSchema, type LoginValues, type ResetPasswordV
 
 export default function LoginPage() {
   const router = useRouter()
-  const { login, demoLogin, state, toast } = useApp()
+  const { applyBackendAuth, demoLogin, state, toast } = useApp()
   const [mode, setMode] = useState<'login' | 'reset'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -29,19 +30,20 @@ export default function LoginPage() {
   })
   const resetForm = useForm<ResetPasswordValues>({ resolver: zodResolver(resetPasswordSchema), defaultValues: { email: '' } })
 
-  const onLogin = (values: LoginValues) => {
+  const onLogin = async (values: LoginValues) => {
     form.clearErrors('root')
     setSubmitting(true)
-    window.setTimeout(() => {
-      const result = login(values.email, values.password)
-      if (!result.ok) {
-        setSubmitting(false)
-        form.setError('root', { message: result.error })
-        return
-      }
+    try {
+      const auth = await loginWithBackend(values.email, values.password)
+      const result = applyBackendAuth(auth)
       toast('Welcome back! Your little universe is ready.', 'success')
       router.push(result.redirect ?? '/dashboard')
-    }, 550)
+    } catch (err) {
+      setSubmitting(false)
+      form.setError('root', {
+        message: err instanceof Error ? err.message : 'Invalid email or password.',
+      })
+    }
   }
 
   const onDemo = () => {

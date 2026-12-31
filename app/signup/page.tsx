@@ -8,13 +8,14 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { AuthLayout, authCardClass, authInputClass } from '@/components/auth/AuthLayout'
 import { primaryButton } from '@/components/shared/ui'
+import { signupWithBackend } from '@/lib/api'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { signupSchema, type SignupValues } from '@/lib/validations'
 
 export default function SignupPage() {
   const router = useRouter()
-  const { signup, toast } = useApp()
+  const { applyBackendAuth, toast } = useApp()
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
@@ -29,20 +30,21 @@ export default function SignupPage() {
     { label: 'One number', met: /[0-9]/.test(password) },
   ]
 
-  const onSubmit = (values: SignupValues) => {
+  const onSubmit = async (values: SignupValues) => {
     form.clearErrors('root')
     setSubmitting(true)
-    window.setTimeout(() => {
-      const firstName = values.name.trim().split(' ')[0]
-      const result = signup(values.name, values.email, values.password)
-      if (!result.ok) {
-        setSubmitting(false)
-        form.setError('root', { message: result.error ?? 'Something went wrong. Please try again.' })
-        return
-      }
+    try {
+      const auth = await signupWithBackend(values.name, values.email, values.password)
+      const result = applyBackendAuth(auth)
+      const firstName = auth.user.nickname || values.name.trim().split(' ')[0]
       toast(`Welcome to babysteps, ${firstName}!`, 'success')
       router.push(result.redirect ?? '/connect')
-    }, 650)
+    } catch (err) {
+      setSubmitting(false)
+      form.setError('root', {
+        message: err instanceof Error ? err.message : 'Something went wrong. Please try again.',
+      })
+    }
   }
 
   const errors = form.formState.errors

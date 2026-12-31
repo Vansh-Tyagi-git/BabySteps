@@ -21,7 +21,7 @@ function sortForColumn(goals: Goal[]) {
 }
 
 export default function DashboardPage() {
-  const { state } = useApp()
+  const { state, isLiveSession } = useApp()
   const [openGoalId, setOpenGoalId] = useState<string | null>(null)
   const [goalForm, setGoalForm] = useState<{ open: boolean; goal: Goal | null; owner: Owner }>({ open: false, goal: null, owner: 'me' })
 
@@ -33,7 +33,7 @@ export default function DashboardPage() {
   const hour = new Date().getHours()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
-  const partnerGoals = connected ? sortForColumn(state.goals.filter((g) => g.owner === 'partner' && g.visibility === 'shared')) : []
+  const partnerGoals = connected ? sortForColumn(state.goals.filter((g) => g.owner === 'partner')) : []
   const sharedGoals = sortForColumn(state.goals.filter((g) => g.owner === 'shared'))
   const myGoals = sortForColumn(state.goals.filter((g) => g.owner === 'me'))
 
@@ -67,6 +67,15 @@ export default function DashboardPage() {
         }
       />
 
+      {!isLiveSession && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-mine/40 bg-mine-soft/75 px-4 py-3 text-sm font-bold text-mine-deep">
+          <span>Viewing local browser data. Sign in with your babysteps. account to load your real dreams and live chat.</span>
+          <Link href="/login" className="inline-flex h-9 items-center rounded-full bg-white px-4 text-xs font-extrabold text-her-deep shadow-sm hover:bg-her-soft">
+            Sign in to sync
+          </Link>
+        </div>
+      )}
+
       <DashboardHero />
 
       <div className="grid gap-4 lg:grid-cols-3">
@@ -78,7 +87,7 @@ export default function DashboardPage() {
           avatarName={partnerName}
           greeting={connected ? `Keep going, ${partnerName}!` : 'A space for your partner'}
           subline="Connect your partner to cheer them on"
-          headline={connected ? `Only what ${partnerName} chooses to share lives here — private goals stay private.` : 'When you connect, the goals your partner shares will appear here.'}
+          headline={connected ? `All of ${partnerName}’s goals appear here so you can cheer each other on.` : 'When you connect, your partner’s goals will appear here.'}
           goals={partnerGoals}
           limit={3}
           viewAllHref="/partner"

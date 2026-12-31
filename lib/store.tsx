@@ -4,6 +4,33 @@ import { MotionConfig } from 'framer-motion'
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { Celebration, ToastViewport, type ToastItem, type ToastTone } from '@/components/shared/Feedback'
 import {
+  ackMessagesApi,
+  addGoalUpdateApi,
+  cancelPartnerInviteApi,
+  clearToken,
+  createBetApi,
+  deleteGoalApi,
+  deleteTaskApi,
+  disconnectPartnerApi,
+  fetchPendingMessagesApi,
+  fetchSync,
+  getSavedToken,
+  logoutWithBackend,
+  mapPartnerPronouns,
+  markAllNotificationsReadApi,
+  markNotificationReadApi,
+  patchBetApi,
+  saveToken,
+  sendChatMessageApi,
+  sendEncouragementApi,
+  sendPartnerInviteApi,
+  updateProfileApi,
+  updateSettingsApi,
+  upsertGoalApi,
+  upsertTaskApi,
+  type AuthApiResponse,
+} from '@/lib/api'
+import {
   DEMO_EMAIL,
   DEMO_PASSWORD,
   DEMO_PARTNER,
@@ -36,7 +63,7 @@ import type {
   Task,
   Visibility,
 } from '@/lib/types'
-import { goalProgress, uid, weekLabel, weekStart } from '@/lib/utils'
+import { compareIsoTimestamps, goalProgress, uid, weekLabel, weekStart } from '@/lib/utils'
 
 export interface AuthResult {
   ok: boolean
@@ -92,17 +119,6 @@ export interface MemoryDraft {
   image: string | null
 }
 
-const PARTNER_REPLIES = [
-  'That makes my whole day. Tell me everything.',
-  'Okay but I am making chai for both of us first.',
-  'So proud of you. One little step at a time, right?',
-  'Send me a photo when you get a moment. I miss your face.',
-  'Deal. And after that, we celebrate properly.',
-  'You always know what to say. I love you.',
-  'Adding it to our Dream Jar right now.',
-  'How about we take a tiny break together after this?',
-]
-
 const ACHIEVEMENT_CHECKS: Record<string, (s: AppState) => boolean> = {
   ach_first_step: (s) => s.tasks.some((t) => t.completed),
   ach_dream_chaser: (s) => s.goals.some((goal) => goal.owner !== 'partner'),
@@ -155,13 +171,24 @@ interface AppContextValue {
   state: AppState
   hydrated: boolean
   typing: boolean
+  isLiveSession: boolean
+  partnerOnline: boolean
+  pendingUploads: number
+  isUploading: boolean
+  hasUnsyncedData: boolean
   // auth
   login: (email: string, password: string) => AuthResult
   demoLogin: () => AuthResult
   signup: (name: string, email: string, password: string) => AuthResult
+  applyBackendAuth: (res: AuthApiResponse) => AuthResult
   logout: () => void
   deleteAccount: () => void
   resetDemo: () => void
+  syncFromBackend: () => Promise<void>
+  retryPendingSync: () => Promise<void>
+  refreshChat: () => Promise<void>
+  onChatOpened: () => void
+  onChatClosed: () => void
   // profile + partner
   updateProfile: (patch: Partial<Profile>) => void
   connectPartner: (email: string, nickname: string, pronouns?: PartnerPronouns) => void
@@ -231,39 +258,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
   const [burstKey, setBurstKey] = useState(0)
   const [typing, setTyping] = useState(false)
+  const [isLiveSession, setIsLiveSession] = useState(false)
+  const [partnerOnline, setPartnerOnline] = useState(false)
+  const [pendingUploads, setPendingUploads] = useState(0)
+  const [hasUnsyncedChanges, setHasUnsyncedChanges] = useState(false)
+  const [unsyncedMessageCount, setUnsyncedMessageCount] = useState(0)
+  const unsyncedMessageIdsRef = useRef<Set<string>>(new Set())
   const stateRef = useRef(state)
-  const replyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const chatPollTimer = useRef<ReturnType<typeof setInterval> | null>(null)
+  const chatOpenRef = useRef(false)
   const toastTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({})
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY)
-      if (raw) {
-        const parsed = JSON.parse(raw) as AppState
-        if (parsed && parsed.version === STATE_VERSION) {
-          const seed = createSeedState()
-          const merged: AppState = { ...seed, ...parsed, partner: { ...seed.partner, ...parsed.partner } }
-          stateRef.current = merged
-          setState(merged)
-        }
-      }
-    } catch {
-      // Corrupt or unavailable storage: fall back to the demo seed already in state.
-    }
-    setHydrated(true)
-    return () => {
-      if (replyTimer.current) clearTimeout(replyTimer.current)
-    }
+  const isUploading = pendingUploads > 0
+  const hasUnsyncedData = pendingUploads > 0 || unsyncedMessageCount > 0 || hasUnsyncedChanges
+
+  const sortMessages = useCallback((list: Message[]) => {
+    return [...list].sort((a, b) => {
+      const cmp = compareIsoTimestamps(a.at, b.at)
+      return cmp !== 0 ? cmp : a.id.localeCompare(b.id)
+    })
   }, [])
 
-  useEffect(() => {
-    if (!hydrated) return
+  const trackUpload = useCallback(async (task: () => Promise<unknown>, markUnsyncedOnError = true) => {
+    setPendingUploads((n) => n + 1)
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      await task()
     } catch {
-      // Storage full or blocked (private mode): the session still works in memory.
+      if (markUnsyncedOnError) {
+        setHasUnsyncedChanges(true)
+      }
+    } finally {
+      setPendingUploads((n) => Math.max(0, n - 1))
     }
-  }, [state, hydrated])
+  }, [])
 
   const toast = useCallback((message: string, tone: ToastTone = 'default') => {
     const id = uid('toast')
@@ -290,6 +317,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const { state: next, unlocked, leveledUp } = finalize(mutator(prev), prev)
       stateRef.current = next
       setState(next)
+      if (!prev.isDemo) {
+        return next
+      }
       if (unlocked.length) {
         const badge = unlocked[0]
         setTimeout(() => {
@@ -303,6 +333,214 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [toast],
   )
 
+  const refreshChat = useCallback(async () => {
+    if (!getSavedToken()) return
+    try {
+      const pending = await fetchPendingMessagesApi()
+      if (typeof pending.partnerOnline === 'boolean') {
+        setPartnerOnline(pending.partnerOnline)
+      }
+      const incoming = pending.messages ?? []
+      if (incoming.length === 0) return
+
+      const newlyDeliveredIds: string[] = []
+      const prev = stateRef.current
+      const byId = new Map<string, Message>()
+      for (const m of prev.messages) byId.set(m.id, m)
+      let changed = false
+      for (const m of incoming) {
+        if (unsyncedMessageIdsRef.current.delete(m.id)) {
+          setUnsyncedMessageCount(unsyncedMessageIdsRef.current.size)
+        }
+        const existing = byId.get(m.id)
+        if (!existing) {
+          byId.set(m.id, m)
+          changed = true
+          if (m.from === 'partner') newlyDeliveredIds.push(m.id)
+        } else if (existing.at !== m.at || (m.seen && !existing.seen) || m.reaction !== existing.reaction) {
+          byId.set(m.id, {
+            ...existing,
+            at: m.at,
+            seen: existing.seen || m.seen,
+            reaction: m.reaction ?? existing.reaction,
+          })
+          changed = true
+        }
+      }
+      if (changed) {
+        const merged = sortMessages([...byId.values()])
+        const next: AppState = { ...prev, messages: merged }
+        stateRef.current = next
+        setState(next)
+      }
+      if (newlyDeliveredIds.length > 0) {
+        void ackMessagesApi(newlyDeliveredIds).catch(() => {})
+      }
+    } catch {
+      // Offline / temporary failure: keep current messages.
+    }
+  }, [sortMessages])
+
+  const syncFromBackend = useCallback(async () => {
+    if (!getSavedToken()) {
+      setIsLiveSession(false)
+      return
+    }
+    try {
+      const data = await fetchSync()
+      setIsLiveSession(true)
+      if (typeof data.partnerOnline === 'boolean') {
+        setPartnerOnline(data.partnerOnline)
+      }
+
+      const prev = stateRef.current
+      const nextPartner = data.partner
+        ? {
+            status: 'connected' as const,
+            email: data.partner.email ?? '',
+            nickname: data.partner.nickname ?? data.partner.name ?? '',
+            name: data.partner.name ?? data.partner.nickname ?? '',
+            pronouns: mapPartnerPronouns(data.partner.pronouns),
+            avatar: data.partner.avatar ?? '',
+            invitedAt: null,
+          }
+        : prev.partner.status === 'pending'
+          ? prev.partner
+          : { status: 'none' as const, email: '', nickname: '', name: '', pronouns: '' as const, avatar: '', invitedAt: null }
+
+      const nextNotifications: AppNotification[] = (data.notifications ?? []).map((n) => ({
+        id: n.id,
+        text: n.text,
+        kind: n.kind,
+        at: n.at,
+        read: n.read,
+        href: n.href ?? n.route ?? '/dashboard',
+      }))
+
+      const nextProfile: Profile = data.user
+        ? {
+            name: data.user.name,
+            email: data.user.email,
+            nickname: data.user.nickname || data.user.name,
+            avatar: data.user.avatar ?? '',
+          }
+        : prev.profile
+
+      const next: AppState = {
+        ...prev,
+        isDemo: false,
+        session: { email: nextProfile.email },
+        profile: nextProfile,
+        partner: nextPartner,
+        streak: data.user?.streak ?? prev.streak,
+        goals: data.goals ?? prev.goals,
+        tasks: data.tasks ?? prev.tasks,
+        bets: data.bets ?? prev.bets,
+        encouragements: data.encouragements ?? prev.encouragements,
+        notifications: nextNotifications,
+        settings: data.user?.settings ? { ...prev.settings, ...data.user.settings } : prev.settings,
+      }
+      stateRef.current = next
+      setState(next)
+
+      await refreshChat()
+      setHasUnsyncedChanges(false)
+    } catch {
+      // Keep local cache if temporarily offline
+    }
+  }, [refreshChat])
+
+  const retryPendingSync = useCallback(async () => {
+    if (!getSavedToken()) return
+    const pendingIds = [...unsyncedMessageIdsRef.current]
+    for (const msgId of pendingIds) {
+      const msg = stateRef.current.messages.find((m) => m.id === msgId)
+      if (!msg) {
+        unsyncedMessageIdsRef.current.delete(msgId)
+        setUnsyncedMessageCount(unsyncedMessageIdsRef.current.size)
+        continue
+      }
+      await trackUpload(async () => {
+        const res = await sendChatMessageApi(msg.id, msg.text)
+        unsyncedMessageIdsRef.current.delete(msg.id)
+        setUnsyncedMessageCount(unsyncedMessageIdsRef.current.size)
+        if (res.message?.at && res.message.at !== msg.at) {
+          const prev = stateRef.current
+          const next = {
+            ...prev,
+            messages: sortMessages(prev.messages.map((m) => (m.id === msg.id ? { ...m, at: res.message.at } : m))),
+          }
+          stateRef.current = next
+          setState(next)
+        }
+      }, false)
+    }
+    await syncFromBackend()
+  }, [sortMessages, syncFromBackend, trackUpload])
+
+  useEffect(() => {
+    if (!hasUnsyncedData) return
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = 'Data is still uploading — leaving now may cause chats or changes to be lost.'
+      return event.returnValue
+    }
+    window.addEventListener('beforeunload', handleBeforeUnload)
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload)
+  }, [hasUnsyncedData])
+
+  useEffect(() => {
+    const hasToken = Boolean(getSavedToken())
+    setIsLiveSession(hasToken)
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as AppState
+        if (parsed && parsed.version === STATE_VERSION) {
+          const seed = createSeedState()
+          const merged: AppState = { ...seed, ...parsed, partner: { ...seed.partner, ...parsed.partner } }
+          stateRef.current = merged
+          setState(merged)
+        }
+      }
+    } catch {
+      // Corrupt or unavailable storage: fall back to the demo seed already in state.
+    }
+    setHydrated(true)
+    if (hasToken) {
+      void syncFromBackend()
+    }
+    return () => {
+      if (chatPollTimer.current) clearInterval(chatPollTimer.current)
+    }
+  }, [syncFromBackend])
+
+  useEffect(() => {
+    if (!isLiveSession) return
+    const onFocus = () => {
+      void syncFromBackend()
+    }
+    window.addEventListener('focus', onFocus)
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void syncFromBackend()
+      }
+    }, 15000)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.clearInterval(interval)
+    }
+  }, [isLiveSession, syncFromBackend])
+
+  useEffect(() => {
+    if (!hydrated) return
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      // Storage full or blocked (private mode): the session still works in memory.
+    }
+  }, [state, hydrated])
+
   const value = useMemo<AppContextValue>(() => {
     const finishLogin = (next: AppState, redirect: string): AuthResult => {
       const { state: saved } = finalize(next, stateRef.current)
@@ -315,6 +553,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       state,
       hydrated,
       typing,
+      isLiveSession,
+      partnerOnline,
+      pendingUploads,
+      isUploading,
+      hasUnsyncedData,
+      syncFromBackend,
+      retryPendingSync,
+      refreshChat,
+      onChatOpened: () => {
+        chatOpenRef.current = true
+        if (getSavedToken()) {
+          void refreshChat()
+          if (chatPollTimer.current) clearInterval(chatPollTimer.current)
+          chatPollTimer.current = setInterval(() => {
+            if (chatOpenRef.current && getSavedToken()) {
+              void refreshChat()
+            }
+          }, 2500)
+        }
+      },
+      onChatClosed: () => {
+        chatOpenRef.current = false
+        if (chatPollTimer.current) {
+          clearInterval(chatPollTimer.current)
+          chatPollTimer.current = null
+        }
+      },
       login: (rawEmail, password) => {
         const email = rawEmail.trim().toLowerCase()
         if (email === DEMO_EMAIL) {
@@ -349,11 +614,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const fresh = createFreshState(profile)
         return finishLogin(fresh, '/connect')
       },
+      applyBackendAuth: (res) => {
+        saveToken(res.token)
+        setIsLiveSession(true)
+        const profile: Profile = {
+          name: res.user.name,
+          email: res.user.email,
+          avatar: res.user.avatar ?? '',
+          nickname: res.user.nickname || res.user.name.split(' ')[0] || res.user.name,
+        }
+        const fresh = createFreshState(profile)
+        const partnerConnected = Boolean(res.partner)
+        const next: AppState = {
+          ...fresh,
+          isDemo: false,
+          streak: res.user.streak ?? 0,
+          partner: partnerConnected
+            ? {
+                status: 'connected',
+                email: res.partner?.email ?? '',
+                nickname: res.partner?.nickname ?? res.partner?.name ?? '',
+                name: res.partner?.name ?? res.partner?.nickname ?? '',
+                pronouns: mapPartnerPronouns(res.partner?.pronouns),
+                avatar: res.partner?.avatar ?? '',
+                invitedAt: null,
+              }
+            : fresh.partner,
+        }
+        const out = finishLogin(next, partnerConnected ? '/dashboard' : '/connect')
+        void syncFromBackend()
+        return out
+      },
       logout: () => {
+        if (chatPollTimer.current) {
+          clearInterval(chatPollTimer.current)
+          chatPollTimer.current = null
+        }
+        chatOpenRef.current = false
+        unsyncedMessageIdsRef.current.clear()
+        setUnsyncedMessageCount(0)
+        setHasUnsyncedChanges(false)
+        setPendingUploads(0)
+        setIsLiveSession(false)
+        setPartnerOnline(false)
+        void logoutWithBackend()
         commit((s) => ({ ...s, session: null }))
         setTyping(false)
       },
       deleteAccount: () => {
+        clearToken()
+        setIsLiveSession(false)
+        setPartnerOnline(false)
         const fresh = createSeedState()
         commit((s) => ({ ...fresh, isDemo: s.isDemo }))
       },
@@ -365,6 +676,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       },
       updateProfile: (patch) => {
         commit((s) => ({ ...s, profile: { ...s.profile, ...patch } }))
+        if (getSavedToken()) {
+          void trackUpload(() =>
+            updateProfileApi({
+              name: patch.name,
+              nickname: patch.nickname,
+              avatar: patch.avatar,
+            }),
+          )
+        }
       },
       connectPartner: (email, nickname, pronouns = '') => {
         commit((s) => ({
@@ -379,12 +699,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             invitedAt: new Date().toISOString(),
           },
         }))
+        if (getSavedToken()) {
+          void sendPartnerInviteApi(email, nickname, pronouns).catch(() => {})
+        }
       },
       cancelInvite: () => {
         commit((s) => ({
           ...s,
           partner: { status: 'none', email: '', nickname: '', name: '', pronouns: '', avatar: '', invitedAt: null },
         }))
+        if (getSavedToken()) {
+          void cancelPartnerInviteApi().catch(() => {})
+        }
       },
       simulateAcceptInvite: () => {
         commit((s) => {
@@ -424,11 +750,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         toast('Demo state: partner invitation accepted.', 'success')
       },
       disconnectPartner: () => {
+        setPartnerOnline(false)
         commit((s) => ({
           ...s,
           partner: { status: 'none', email: '', nickname: '', name: '', pronouns: '', avatar: '', invitedAt: null },
         }))
         setTyping(false)
+        if (getSavedToken()) {
+          void disconnectPartnerApi().catch(() => {})
+        }
       },
       updatePartnerNickname: (nickname) => {
         commit((s) => ({
@@ -440,7 +770,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         commit((s) => ({ ...s, partner: { ...s.partner, pronouns } }))
       },
       updateSettings: (patch) => {
-        commit((s) => ({ ...s, settings: { ...s.settings, ...patch } }))
+        const next = commit((s) => ({ ...s, settings: { ...s.settings, ...patch } }))
+        if (getSavedToken()) {
+          void trackUpload(() => updateSettingsApi(next.settings))
+        }
       },
 
       addGoal: (draft) => {
@@ -461,11 +794,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           updates: [],
         }
         commit((s) => ({ ...s, goals: [goal, ...s.goals] }))
+        if (getSavedToken() && goal.owner !== 'partner') {
+          void trackUpload(() => upsertGoalApi(goal))
+        }
         toast(draft.owner === 'shared' ? 'Shared goal created for both of you.' : 'Dream saved — one step closer.', 'success')
         return goal
       },
       updateGoal: (id, patch) => {
-        commit((s) => {
+        const next = commit((s) => {
           const goals = s.goals.map((g) => {
             if (g.id !== id) return g
             const merged = { ...g, ...patch }
@@ -474,25 +810,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           })
           const updated = goals.find((g) => g.id === id)
           const before = s.goals.find((g) => g.id === id)
-          let next = { ...s, goals }
+          let draft = { ...s, goals }
           if (updated && before && updated.progress >= 100 && before.progress < 100) {
-            next = { ...next, xp: next.xp + 80 }
+            draft = { ...draft, xp: draft.xp + 80 }
             setTimeout(() => {
               celebrate()
               toast('Dream completed! What a milestone.', 'success')
             }, 80)
           }
-          return next
+          return draft
         })
+        const updated = next.goals.find((g) => g.id === id)
+        if (getSavedToken() && updated && updated.owner !== 'partner') {
+          void trackUpload(() => upsertGoalApi(updated))
+        }
       },
       deleteGoal: (id) => {
         commit((s) => ({ ...s, goals: s.goals.filter((g) => g.id !== id) }))
+        if (getSavedToken()) {
+          void trackUpload(() => deleteGoalApi(id))
+        }
         toast('Goal removed.', 'info')
       },
       toggleMilestone: (goalId, milestoneId) => {
         let completedNow = false
         let checkedNow = false
-        commit((s) => {
+        const next = commit((s) => {
           const goals = s.goals.map((g) => {
             if (g.id !== goalId) return g
             const milestones = g.milestones.map((m) => (m.id === milestoneId ? { ...m, done: !m.done } : m))
@@ -506,13 +849,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const bonus = completedNow ? 80 : 0
           return { ...s, goals, xp: s.xp + xpGain + bonus }
         })
-        if (checkedNow) toast(completedNow ? 'Goal complete! +80 XP' : 'Milestone checked. +10 XP', 'success')
+        const updated = next.goals.find((g) => g.id === goalId)
+        if (getSavedToken() && updated && updated.owner !== 'partner') {
+          void trackUpload(() => upsertGoalApi(updated))
+        }
+        if (checkedNow) toast(completedNow ? 'Goal complete!' : 'Milestone checked.', 'success')
         if (completedNow) celebrate()
       },
       addMilestone: (goalId, title) => {
         const clean = title.trim()
         if (!clean) return
-        commit((s) => ({
+        const next = commit((s) => ({
           ...s,
           goals: s.goals.map((g) =>
             g.id === goalId
@@ -520,9 +867,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : g,
           ),
         }))
+        const updated = next.goals.find((g) => g.id === goalId)
+        if (getSavedToken() && updated && updated.owner !== 'partner') {
+          void trackUpload(() => upsertGoalApi(updated))
+        }
       },
       removeMilestone: (goalId, milestoneId) => {
-        commit((s) => ({
+        const next = commit((s) => ({
           ...s,
           goals: s.goals.map((g) => {
             if (g.id !== goalId) return g
@@ -530,6 +881,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             return { ...g, milestones, progress: goalProgress(milestones, g.progress) }
           }),
         }))
+        const updated = next.goals.find((g) => g.id === goalId)
+        if (getSavedToken() && updated && updated.owner !== 'partner') {
+          void trackUpload(() => upsertGoalApi(updated))
+        }
       },
       addGoalUpdate: (goalId, text, author = 'me') => {
         const clean = text.trim()
@@ -539,13 +894,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...s,
           goals: s.goals.map((g) => (g.id === goalId ? { ...g, updates: [update, ...g.updates] } : g)),
         }))
+        if (getSavedToken()) {
+          void trackUpload(() => addGoalUpdateApi(goalId, update.id, clean))
+        }
         if (author === 'me') toast('Update shared.', 'success')
       },
       setGoalProgress: (goalId, progress) => {
-        commit((s) => ({
+        const next = commit((s) => ({
           ...s,
           goals: s.goals.map((g) => (g.id === goalId ? { ...g, progress: Math.max(0, Math.min(100, Math.round(progress))) } : g)),
         }))
+        const updated = next.goals.find((g) => g.id === goalId)
+        if (getSavedToken() && updated && updated.owner !== 'partner') {
+          void trackUpload(() => upsertGoalApi(updated))
+        }
       },
 
       addTask: (draft) => {
@@ -562,10 +924,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           reminder: draft.reminder || null,
         }
         commit((s) => ({ ...s, tasks: [task, ...s.tasks] }))
+        if (getSavedToken()) {
+          void trackUpload(() => upsertTaskApi(task))
+        }
         toast('Task added.', 'success')
       },
       updateTask: (id, draft) => {
-        commit((s) => ({
+        const next = commit((s) => ({
           ...s,
           tasks: s.tasks.map((t) =>
             t.id === id
@@ -582,16 +947,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : t,
           ),
         }))
+        const updated = next.tasks.find((t) => t.id === id)
+        if (getSavedToken() && updated) {
+          void trackUpload(() => upsertTaskApi(updated))
+        }
         toast('Task updated.', 'success')
       },
       deleteTask: (id) => {
         commit((s) => ({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }))
+        if (getSavedToken()) {
+          void trackUpload(() => deleteTaskApi(id))
+        }
         toast('Task removed.', 'info')
       },
       toggleTask: (id) => {
         let completedNow = false
         let spawned: Task | null = null
-        commit((s) => {
+        const next = commit((s) => {
           const target = s.tasks.find((t) => t.id === id)
           if (!target) return s
           completedNow = !target.completed
@@ -622,10 +994,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             .concat(spawned ? [spawned] : [])
           return { ...s, tasks, xp: s.xp + (completedNow ? 15 : 0) }
         })
-        if (completedNow) toast('Task done! +15 XP', 'success')
+        if (getSavedToken()) {
+          const updated = next.tasks.find((t) => t.id === id)
+          if (updated) void trackUpload(() => upsertTaskApi(updated))
+          if (spawned) void trackUpload(() => upsertTaskApi(spawned!))
+        }
+        if (completedNow) toast('Task done!', 'success')
       },
       toggleSubtask: (taskId, subtaskId) => {
-        commit((s) => ({
+        const next = commit((s) => ({
           ...s,
           tasks: s.tasks.map((t) =>
             t.id === taskId
@@ -633,6 +1010,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               : t,
           ),
         }))
+        const updated = next.tasks.find((t) => t.id === taskId)
+        if (getSavedToken() && updated) {
+          void trackUpload(() => upsertTaskApi(updated))
+        }
       },
 
       addBet: (draft) => {
@@ -662,9 +1043,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             },
           ),
         )
+        if (getSavedToken()) {
+          void trackUpload(() => createBetApi(bet))
+        }
         toast(draft.target === 'me' ? 'Challenge created — it is all yours.' : 'Challenge sent to your partner.', 'success')
       },
       betRespond: (id, action) => {
+        const nextStatus = action === 'accept' ? 'active' : action === 'decline' ? 'declined' : 'negotiating'
         commit((s) =>
           withNotification(
             {
@@ -673,7 +1058,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 b.id === id
                   ? b.status !== 'pending'
                     ? b
-                    : { ...b, status: action === 'accept' ? 'active' : action === 'decline' ? 'declined' : 'negotiating' }
+                    : { ...b, status: nextStatus }
                   : b,
               ),
             },
@@ -689,6 +1074,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             },
           ),
         )
+        if (getSavedToken()) {
+          void trackUpload(() => patchBetApi(id, { status: nextStatus }))
+        }
         toast(action === 'accept' ? 'Challenge accepted. Let’s go!' : action === 'decline' ? 'Challenge declined kindly.' : 'Negotiation requested.', action === 'accept' ? 'success' : 'info')
         if (action === 'accept') celebrate()
       },
@@ -706,9 +1094,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             ),
           }
         })
+        if (getSavedToken()) {
+          void trackUpload(() => patchBetApi(id, finished ? { proofSubmitted: true, status: 'completed' } : { proofSubmitted: true }))
+        }
         if (finished) {
           celebrate()
-          toast('Challenge complete! +100 XP', 'success')
+          toast('Challenge complete!', 'success')
         } else {
           toast('Proof submitted for your partner to confirm.', 'success')
         }
@@ -719,16 +1110,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           xp: s.xp + 100,
           bets: s.bets.map((b) => (b.id === id ? { ...b, status: 'completed' } : b)),
         }))
+        if (getSavedToken()) {
+          void trackUpload(() => patchBetApi(id, { status: 'completed' }))
+        }
         celebrate()
         toast('Completion confirmed. Challenge won!', 'success')
       },
       betFulfill: (id) => {
         commit((s) => ({ ...s, bets: s.bets.map((b) => (b.id === id ? { ...b, rewardFulfilled: true } : b)) }))
+        if (getSavedToken()) {
+          void trackUpload(() => patchBetApi(id, { rewardFulfilled: true }))
+        }
         celebrate()
         toast('Reward marked as fulfilled. Everybody wins.', 'success')
       },
       betCancel: (id) => {
         commit((s) => ({ ...s, bets: s.bets.map((b) => (b.id === id ? { ...b, status: 'cancelled' } : b)) }))
+        if (getSavedToken()) {
+          void trackUpload(() => patchBetApi(id, { status: 'cancelled' }))
+        }
         toast('Challenge cancelled respectfully.', 'info')
       },
       betPartnerRespond: (id, action) => {
@@ -765,8 +1165,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       sendMessage: (text, attachment) => {
         const clean = text.trim()
         if (!clean && !attachment) return
+        const id = uid('msg')
         const message: Message = {
-          id: uid('msg'),
+          id,
           from: 'me',
           text: clean,
           at: new Date().toISOString(),
@@ -774,21 +1175,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           reaction: null,
           attachment,
         }
-        commit((s) => ({ ...s, messages: [...s.messages, message] }))
-        if (stateRef.current.partner.status !== 'connected') return
-        setTyping(true)
-        if (replyTimer.current) clearTimeout(replyTimer.current)
-        replyTimer.current = setTimeout(() => {
-          const reply = PARTNER_REPLIES[Math.floor(Math.random() * PARTNER_REPLIES.length)]
-          setTyping(false)
-          commit((s) => ({
-            ...s,
-            messages: [
-              ...s.messages.map((m) => (m.from === 'me' ? { ...m, seen: true } : m)),
-              { id: uid('msg'), from: 'partner', text: reply, at: new Date().toISOString(), seen: false, reaction: null },
-            ],
-          }))
-        }, 1500)
+        commit((s) => ({ ...s, messages: sortMessages([...s.messages, message]) }))
+        if (getSavedToken() && clean) {
+          unsyncedMessageIdsRef.current.add(id)
+          setUnsyncedMessageCount(unsyncedMessageIdsRef.current.size)
+          setPendingUploads((n) => n + 1)
+          void sendChatMessageApi(id, clean)
+            .then((res) => {
+              unsyncedMessageIdsRef.current.delete(id)
+              setUnsyncedMessageCount(unsyncedMessageIdsRef.current.size)
+              if (typeof res.partnerOnline === 'boolean') {
+                setPartnerOnline(res.partnerOnline)
+              }
+              if (res.message?.at) {
+                commit((s) => ({
+                  ...s,
+                  messages: sortMessages(
+                    s.messages.map((m) => (m.id === id ? { ...m, at: res.message.at } : m)),
+                  ),
+                }))
+              }
+            })
+            .catch(() => {
+              toast('Could not deliver message. Stay on the page and retry.', 'warn')
+            })
+            .finally(() => {
+              setPendingUploads((n) => Math.max(0, n - 1))
+            })
+        }
       },
       reactToMessage: (id, emoji) => {
         commit((s) => ({
@@ -799,9 +1213,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       markNotificationRead: (id) => {
         commit((s) => ({ ...s, notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) }))
+        if (getSavedToken()) {
+          void trackUpload(() => markNotificationReadApi(id), false)
+        }
       },
       markAllNotificationsRead: () => {
         commit((s) => ({ ...s, notifications: s.notifications.map((n) => ({ ...n, read: true })) }))
+        if (getSavedToken()) {
+          void trackUpload(() => markAllNotificationsReadApi(), false)
+        }
         toast('All caught up.', 'info')
       },
 
@@ -932,18 +1352,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           xp: s.xp + 5,
           encouragements: [{ id: uid('enc'), text: clean, emoji, at: new Date().toISOString() }, ...s.encouragements].slice(0, 30),
         }))
-        toast('Cheer sent — supporting your partner earns you +5 XP.', 'success')
+        if (getSavedToken()) {
+          void trackUpload(() => sendEncouragementApi(clean, emoji))
+        }
+        toast('Cheer sent!', 'success')
       },
 
       toast,
       celebrate,
     }
-  }, [state, hydrated, typing, commit, toast, celebrate])
+  }, [
+    state,
+    hydrated,
+    typing,
+    isLiveSession,
+    partnerOnline,
+    pendingUploads,
+    isUploading,
+    hasUnsyncedData,
+    syncFromBackend,
+    retryPendingSync,
+    refreshChat,
+    sortMessages,
+    trackUpload,
+    commit,
+    toast,
+    celebrate,
+  ])
 
   return (
     <AppContext.Provider value={value}>
       <MotionConfig reducedMotion="user">
         {children}
+        {hasUnsyncedData && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed bottom-4 left-1/2 z-[120] flex -translate-x-1/2 items-center gap-3 rounded-full border border-white bg-ink px-4 py-2.5 text-xs font-extrabold text-white shadow-xl"
+          >
+            {isUploading ? (
+              <>
+                <span className="size-3.5 animate-spin rounded-full border-2 border-white/30 border-t-her" aria-hidden />
+                <span>Data is uploading — do not leave yet</span>
+              </>
+            ) : (
+              <>
+                <span>Unsaved changes — data may be lost</span>
+                <button
+                  type="button"
+                  onClick={() => void retryPendingSync()}
+                  className="rounded-full bg-her px-3 py-1 text-[11px] font-black text-white transition-colors hover:bg-her/90"
+                >
+                  Retry
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <ToastViewport toasts={toasts} onDismiss={dismissToast} />
         <Celebration burstKey={burstKey} />
       </MotionConfig>
