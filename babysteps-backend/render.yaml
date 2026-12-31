@@ -26,3 +26,7 @@ services:
         value: "babysteps. <onboarding@resend.dev>"
       - key: APP_URL
         sync: false
+      - key: ONESIGNAL_APP_ID
+        sync: false
+      - key: ONESIGNAL_REST_API_KEY
+        sync: false

@@ -17,6 +17,18 @@ class TasksScreen extends StatefulWidget {
 class _TasksScreenState extends State<TasksScreen> {
   String _tab = 'today'; // today | upcoming | completed | all
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final AppController ctrl = context.read<AppController>();
+      if (ctrl.isLiveSession) {
+        ctrl.syncFromBackend();
+      }
+    });
+  }
+
   void _openAddTask(BuildContext context) {
     final TextEditingController titleCtrl = TextEditingController();
     final TextEditingController catCtrl =
@@ -171,8 +183,12 @@ class _TasksScreenState extends State<TasksScreen> {
       }
     }).toList();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+    return RefreshIndicator(
+      onRefresh: ctrl.syncFromBackend,
+      color: AppColors.her,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         PageHeader(
           eyebrow: 'My Tasks',
@@ -347,7 +363,8 @@ class _TasksScreenState extends State<TasksScreen> {
               ),
             );
           }),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -32,7 +32,7 @@ app.get('/health', (_req, res) => {
 app.use('/api/app', createAppVersionRouter())
 app.use('/api/auth', createAuthRouter())
 app.use('/api/partner', createPartnerRouter({ emitToUser, emitToPair }))
-app.use('/api', createSyncRouter({ emitToPair, isUserOnline }))
+app.use('/api', createSyncRouter({ emitToUser, emitToPair, isUserOnline }))
 app.use('/api/chat', createChatRouter({ isUserOnline, broadcastChatMessage }))
 
 app.use((_req, res) => {

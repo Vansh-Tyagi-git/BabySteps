@@ -51,7 +51,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   String _route = '/dashboard';
   final List<String> _history = <String>[];
   int _lastToastSeq = 0;
@@ -59,7 +59,24 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkForUpdate());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      final AppController ctrl = context.read<AppController>();
+      if (ctrl.isLiveSession) {
+        ctrl.syncFromBackend();
+      }
+    }
   }
 
   Future<void> _checkForUpdate() async {
@@ -83,6 +100,15 @@ class _AppShellState extends State<AppShell> {
     });
     if (route == '/chat') {
       context.read<AppController>().markMessagesSeen();
+    } else if (route == '/tasks' ||
+        route == '/dashboard' ||
+        route == '/dreams' ||
+        route == '/partner' ||
+        route == '/our-dreams') {
+      final AppController ctrl = context.read<AppController>();
+      if (ctrl.isLiveSession) {
+        ctrl.syncFromBackend();
+      }
     }
   }
 

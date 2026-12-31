@@ -114,7 +114,7 @@ function mapBet(row, myId) {
   }
 }
 
-export function createSyncRouter({ emitToPair, isUserOnline }) {
+export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
   const router = Router()
   router.use(requireAuth)
 
@@ -353,11 +353,13 @@ export function createSyncRouter({ emitToPair, isUserOnline }) {
     return res.json({ ok: true })
   })
 
-  // Tasks CRUD
+  // Tasks CRUD (private to the signed-in user; syncs across that user's own devices only)
   router.post('/tasks', async (req, res) => {
     const parsed = taskSchema.safeParse(req.body)
     if (!parsed.success) {
-      return res.status(400).json({ error: 'Invalid task.' })
+      // eslint-disable-next-line no-console
+      console.error('Task validation error:', parsed.error.issues)
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid task.' })
     }
     const db = getDb()
     const row = {
@@ -375,13 +377,25 @@ export function createSyncRouter({ emitToPair, isUserOnline }) {
       updated_at: new Date().toISOString(),
     }
     const { data, error } = await db.from('tasks').upsert(row).select('*').single()
-    if (error) return res.status(500).json({ error: 'Could not save task.' })
+    if (error) {
+      // eslint-disable-next-line no-console
+      console.error('Task upsert error:', error)
+      return res.status(500).json({ error: 'Could not save task.' })
+    }
+    emitToUser?.(req.user.id, 'sync:updated', {
+      scope: 'tasks',
+      byUserId: req.user.id,
+    })
     return res.status(201).json({ task: mapTask(data) })
   })
 
   router.delete('/tasks/:id', async (req, res) => {
     const db = getDb()
     await db.from('tasks').delete().eq('id', req.params.id).eq('user_id', req.user.id)
+    emitToUser?.(req.user.id, 'sync:updated', {
+      scope: 'tasks',
+      byUserId: req.user.id,
+    })
     return res.json({ ok: true })
   })
 

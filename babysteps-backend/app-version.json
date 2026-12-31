@@ -1,8 +1,8 @@
 {
-  "latestVersion": "1.0.2",
-  "latestBuild": 3,
+  "latestVersion": "1.0.3",
+  "latestBuild": 4,
   "minSupportedBuild": 1,
-  "apkUrl": "https://github.com/Vansh-Tyagi-git/BabySteps/releases/download/v1.0.2/app-release.apk",
-  "releaseNotes": "Local Android notifications, task alarms & daily 8 PM streak reminder; fixed real-time chat & online status with REST fallback; all partner goals visible (tasks stay private); latest 200 chats recovery & auto-pruning; removed server URL from UI.",
+  "apkUrl": "https://github.com/Vansh-Tyagi-git/BabySteps/releases/download/v1.0.3/app-release.apk",
+  "releaseNotes": "Fixed chat timestamp sorting; added uploading/unsaved data exit warning popup; added dream/cheer/bet & catch-up chat notifications plus Test notification button; integrated OneSignal background push notifications.",
   "forceUpdate": false
 }
