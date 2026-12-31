@@ -171,7 +171,8 @@ class NotificationService {
     if (!_supported) return;
     await init();
     for (final TaskItem t in tasks) {
-      if (enabled && !t.completed && t.reminder != null) {
+      // Only ring local reminders for my own tasks, never my partner's.
+      if (enabled && t.owner == Owner.me && !t.completed && t.reminder != null) {
         await scheduleTaskReminder(t);
       } else {
         await cancelTaskReminder(t.id);

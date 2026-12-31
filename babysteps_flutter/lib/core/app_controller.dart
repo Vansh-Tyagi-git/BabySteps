@@ -263,6 +263,12 @@ class AppController extends ChangeNotifier {
             title: '$partnerName cheered on a dream!',
             body: title.isNotEmpty ? title : 'Open babysteps. to see it.',
           ));
+        } else if (scope == 'tasks' &&
+            (data['action'] as String? ?? '') == 'created') {
+          unawaited(NotificationService.instance.showAlertNotification(
+            title: '$partnerName added a task',
+            body: title.isNotEmpty ? title : 'Open Tasks to view it.',
+          ));
         }
       }
       unawaited(syncFromBackend());
@@ -763,7 +769,7 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> _pushTask(TaskItem task) async {
-    if (!isLiveSession) return;
+    if (!isLiveSession || task.owner != Owner.me) return;
     await _trackUpload(() => _backend.upsertTask(task.toJson()));
   }
 
@@ -1142,6 +1148,8 @@ class AppController extends ChangeNotifier {
   }
 
   void deleteTask(String id) {
+    final int idx = _state.tasks.indexWhere((TaskItem t) => t.id == id);
+    if (idx >= 0 && _state.tasks[idx].owner != Owner.me) return;
     _commit(
       _state.copyWith(
         tasks: _state.tasks.where((TaskItem t) => t.id != id).toList(),
@@ -1155,6 +1163,8 @@ class AppController extends ChangeNotifier {
   }
 
   void toggleTask(String id) {
+    final int existingIdx = _state.tasks.indexWhere((TaskItem t) => t.id == id);
+    if (existingIdx >= 0 && _state.tasks[existingIdx].owner != Owner.me) return;
     bool completedNow = false;
     TaskItem? spawned;
     TaskItem? updatedTask;
@@ -1205,6 +1215,9 @@ class AppController extends ChangeNotifier {
   }
 
   void toggleSubtask(String taskId, String subtaskId) {
+    final int existingIdx =
+        _state.tasks.indexWhere((TaskItem t) => t.id == taskId);
+    if (existingIdx >= 0 && _state.tasks[existingIdx].owner != Owner.me) return;
     TaskItem? updatedTask;
     final List<TaskItem> tasks = _state.tasks.map((TaskItem t) {
       if (t.id != taskId) return t;

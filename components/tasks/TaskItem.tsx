@@ -15,13 +15,16 @@ const priorityMeta = {
 }
 
 export function TaskItem({ task, onEdit }: { task: Task; onEdit?: (task: Task) => void }) {
-  const { toggleTask, toggleSubtask, deleteTask } = useApp()
+  const { state, toggleTask, toggleSubtask, deleteTask } = useApp()
   const [expanded, setExpanded] = useState(false)
   const [pop, setPop] = useState(false)
+  const isPartner = task.owner === 'partner'
+  const partnerName = state.partner.nickname || 'Partner'
   const doneSubtasks = task.subtasks.filter((s) => s.done).length
   const overdue = !task.completed && daysUntil(task.dueDate) < 0
 
   const handleToggle = () => {
+    if (isPartner) return
     toggleTask(task.id)
     if (!task.completed) {
       setPop(true)
@@ -41,10 +44,11 @@ export function TaskItem({ task, onEdit }: { task: Task; onEdit?: (task: Task) =
           <button
             type="button"
             onClick={handleToggle}
+            disabled={isPartner}
             aria-pressed={task.completed}
             aria-label={task.completed ? `Mark as not done: ${task.title}` : `Complete task: ${task.title}`}
             className={cn(
-              'grid size-6 place-items-center rounded-full border-2 transition-all active:scale-90',
+              'grid size-6 place-items-center rounded-full border-2 transition-all active:scale-90 disabled:cursor-default',
               task.completed ? 'border-us-bar bg-us-bar text-white' : 'border-input bg-white text-transparent hover:border-us-bar hover:text-us-bar',
             )}
           >
@@ -71,7 +75,10 @@ export function TaskItem({ task, onEdit }: { task: Task; onEdit?: (task: Task) =
             <p className={cn('text-sm leading-snug font-extrabold text-ink', task.completed && 'text-muted-foreground line-through decoration-muted-foreground/50')}>
               {task.title}
             </p>
-            <Pill tone={priorityMeta[task.priority].tone}>{priorityMeta[task.priority].label}</Pill>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {isPartner && <Pill tone="pink">{partnerName}</Pill>}
+              <Pill tone={priorityMeta[task.priority].tone}>{priorityMeta[task.priority].label}</Pill>
+            </div>
           </div>
 
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-muted-foreground">
@@ -85,7 +92,7 @@ export function TaskItem({ task, onEdit }: { task: Task; onEdit?: (task: Task) =
                 <Repeat className="size-3.5" aria-hidden /> {task.recurring}
               </span>
             )}
-            {task.reminder && (
+            {task.reminder && !isPartner && (
               <span className="inline-flex items-center gap-1">
                 <Bell className="size-3.5" aria-hidden /> {task.reminder}
               </span>
@@ -116,8 +123,8 @@ export function TaskItem({ task, onEdit }: { task: Task; onEdit?: (task: Task) =
                       <li key={subtask.id} className="flex items-center gap-2 pt-2">
                         <button
                           type="button"
-                          onClick={() => toggleSubtask(task.id, subtask.id)}
-                          disabled={task.completed}
+                          onClick={() => !isPartner && toggleSubtask(task.id, subtask.id)}
+                          disabled={task.completed || isPartner}
                           aria-pressed={subtask.done}
                           aria-label={`${subtask.done ? 'Mark as not done' : 'Mark as done'}: ${subtask.title}`}
                           className={cn(
@@ -137,26 +144,28 @@ export function TaskItem({ task, onEdit }: { task: Task; onEdit?: (task: Task) =
           )}
         </div>
 
-        <div className="flex shrink-0 flex-col gap-0.5 sm:flex-row">
-          {onEdit && (
+        {!isPartner && (
+          <div className="flex shrink-0 flex-col gap-0.5 sm:flex-row">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(task)}
+                aria-label={`Edit task: ${task.title}`}
+                className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-lav-soft hover:text-purple-deep"
+              >
+                <Pencil className="size-3.5" aria-hidden />
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => onEdit(task)}
-              aria-label={`Edit task: ${task.title}`}
-              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-lav-soft hover:text-purple-deep"
+              onClick={() => deleteTask(task.id)}
+              aria-label={`Delete task: ${task.title}`}
+              className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-her-soft hover:text-her-deep"
             >
-              <Pencil className="size-3.5" aria-hidden />
+              <Trash2 className="size-3.5" aria-hidden />
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => deleteTask(task.id)}
-            aria-label={`Delete task: ${task.title}`}
-            className="grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-her-soft hover:text-her-deep"
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </li>
   )

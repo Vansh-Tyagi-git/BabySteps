@@ -3,6 +3,6 @@
   "latestBuild": 4,
   "minSupportedBuild": 1,
   "apkUrl": "https://github.com/Vansh-Tyagi-git/BabySteps/releases/download/v1.0.3/app-release.apk",
-  "releaseNotes": "Fixed chat timestamp sorting; added uploading/unsaved data exit warning popup; added dream/cheer/bet & catch-up chat notifications plus Test notification button; integrated OneSignal background push notifications.",
+  "releaseNotes": "Fixed chat timestamp sorting; added uploading/unsaved data exit warning popup; added dream/cheer/bet & catch-up chat notifications plus Test notification button; added private task auto-sync & pull-to-refresh; integrated OneSignal background push notifications.",
   "forceUpdate": false
 }

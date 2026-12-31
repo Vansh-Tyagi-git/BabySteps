@@ -18,8 +18,9 @@ class DashboardScreen extends StatelessWidget {
     final AppController ctrl = context.watch<AppController>();
     final AppData state = ctrl.state;
     final String today = todayISO();
-    final List<TaskItem> todayTasks =
-        state.tasks.where((TaskItem t) => t.dueDate == today).toList();
+    final List<TaskItem> todayTasks = state.tasks
+        .where((TaskItem t) => t.owner == Owner.me && t.dueDate == today)
+        .toList();
 
     final List<Goal> myGoals =
         state.goals.where((Goal g) => g.owner == Owner.me).toList();

@@ -112,7 +112,7 @@ export default function PartnerPage() {
                 {partnerGoals.length} goal{partnerGoals.length === 1 ? '' : 's'} · {overall}% average progress · {completed} win{completed === 1 ? '' : 's'}
               </p>
               <p className="mt-1 inline-flex items-center gap-1.5 text-xs font-bold text-purple-deep">
-                <Lock className="size-3.5" aria-hidden /> Personal tasks stay private to each of you
+                <Lock className="size-3.5" aria-hidden /> Only {partnerName} can edit or complete their own tasks
               </p>
             </div>
           </div>

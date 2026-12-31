@@ -16,6 +16,7 @@ class TasksScreen extends StatefulWidget {
 
 class _TasksScreenState extends State<TasksScreen> {
   String _tab = 'today'; // today | upcoming | completed | all
+  String _ownerFilter = 'all'; // all | me | partner
 
   @override
   void initState() {
@@ -170,7 +171,13 @@ class _TasksScreenState extends State<TasksScreen> {
   Widget build(BuildContext context) {
     final AppController ctrl = context.watch<AppController>();
     final String today = todayISO();
+    final bool connected = ctrl.isPartnerConnected;
+    final String partnerLabel = ctrl.state.partner.nickname.isNotEmpty
+        ? ctrl.state.partner.nickname
+        : 'Partner';
     final List<TaskItem> filtered = ctrl.state.tasks.where((TaskItem t) {
+      if (_ownerFilter == 'me' && t.owner != Owner.me) return false;
+      if (_ownerFilter == 'partner' && t.owner != Owner.partner) return false;
       switch (_tab) {
         case 'today':
           return t.dueDate == today;
@@ -191,13 +198,38 @@ class _TasksScreenState extends State<TasksScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
       children: <Widget>[
         PageHeader(
-          eyebrow: 'My Tasks',
-          subtitle: 'Private daily steps, notes & reminders.',
+          eyebrow: 'Tasks',
+          subtitle: connected
+              ? 'Your tasks & $partnerLabel’s daily steps.'
+              : 'Your daily steps, notes & reminders.',
           trailing: IconButton.filled(
             onPressed: () => _openAddTask(context),
             icon: const Icon(Icons.add_rounded),
           ),
         ),
+        if (connected) ...<Widget>[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              ChoiceChip(
+                label: const Text('All'),
+                selected: _ownerFilter == 'all',
+                onSelected: (_) => setState(() => _ownerFilter = 'all'),
+              ),
+              ChoiceChip(
+                label: const Text('Mine'),
+                selected: _ownerFilter == 'me',
+                onSelected: (_) => setState(() => _ownerFilter = 'me'),
+              ),
+              ChoiceChip(
+                label: Text(partnerLabel),
+                selected: _ownerFilter == 'partner',
+                onSelected: (_) => setState(() => _ownerFilter = 'partner'),
+              ),
+            ],
+          ),
+        ],
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -228,6 +260,7 @@ class _TasksScreenState extends State<TasksScreen> {
           )
         else
           ...filtered.map((TaskItem t) {
+            final bool isPartner = t.owner == Owner.partner;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: SoftCard(
@@ -240,7 +273,7 @@ class _TasksScreenState extends State<TasksScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         GestureDetector(
-                          onTap: () => ctrl.toggleTask(t.id),
+                          onTap: isPartner ? null : () => ctrl.toggleTask(t.id),
                           child: Padding(
                             padding: const EdgeInsets.only(top: 1, right: 10),
                             child: Icon(
@@ -276,6 +309,12 @@ class _TasksScreenState extends State<TasksScreen> {
                                 spacing: 6,
                                 runSpacing: 4,
                                 children: <Widget>[
+                                  if (isPartner)
+                                    StatusPill(
+                                      label: partnerLabel,
+                                      tone: PillTone.pink,
+                                      icon: Icons.favorite_rounded,
+                                    ),
                                   PriorityPill(priority: t.priority.name),
                                   StatusPill(
                                       label: t.category, tone: PillTone.purple),
@@ -289,7 +328,7 @@ class _TasksScreenState extends State<TasksScreen> {
                                       tone: PillTone.green,
                                       icon: Icons.repeat_rounded,
                                     ),
-                                  if (t.reminder != null)
+                                  if (t.reminder != null && !isPartner)
                                     StatusPill(
                                       label: t.reminder!,
                                       tone: PillTone.pink,
@@ -300,15 +339,16 @@ class _TasksScreenState extends State<TasksScreen> {
                             ],
                           ),
                         ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => ctrl.deleteTask(t.id),
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 19,
-                            color: AppColors.mutedFg,
+                        if (!isPartner)
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => ctrl.deleteTask(t.id),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 19,
+                              color: AppColors.mutedFg,
+                            ),
                           ),
-                        ),
                       ],
                     ),
                     if (t.subtasks.isNotEmpty) ...<Widget>[
@@ -318,7 +358,9 @@ class _TasksScreenState extends State<TasksScreen> {
                         child: Column(
                           children: t.subtasks.map((SubTask st) {
                             return InkWell(
-                              onTap: () => ctrl.toggleSubtask(t.id, st.id),
+                              onTap: isPartner
+                                  ? null
+                                  : () => ctrl.toggleSubtask(t.id, st.id),
                               child: Padding(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 3),

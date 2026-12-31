@@ -15,8 +15,11 @@ type PriorityFilter = 'all' | 'high' | 'medium' | 'low'
 export default function TasksPage() {
   const { state } = useApp()
   const [filter, setFilter] = useState<TaskFilter>('today')
+  const [ownerFilter, setOwnerFilter] = useState<'all' | 'me' | 'partner'>('all')
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all')
   const [formState, setFormState] = useState<{ open: boolean; task: Task | null }>({ open: false, task: null })
+  const connected = state.partner.status === 'connected'
+  const partnerName = state.partner.nickname || 'Partner'
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('new') === '1') {
@@ -28,17 +31,23 @@ export default function TasksPage() {
   const today = todayISO()
   const tomorrow = addDays(1)
 
+  const visibleTasks = useMemo(() => {
+    if (ownerFilter === 'me') return state.tasks.filter((task) => task.owner !== 'partner')
+    if (ownerFilter === 'partner') return state.tasks.filter((task) => task.owner === 'partner')
+    return state.tasks
+  }, [state.tasks, ownerFilter])
+
   const buckets = useMemo(() => {
-    const tasks = state.tasks
+    const tasks = visibleTasks
     return {
       today: tasks.filter((task) => !task.completed && task.dueDate <= today),
       upcoming: tasks.filter((task) => !task.completed && task.dueDate > today),
       completed: tasks.filter((task) => task.completed),
       all: tasks,
     }
-  }, [state.tasks, today])
+  }, [visibleTasks, today])
 
-  const todays = state.tasks.filter((task) => task.dueDate === today)
+  const todays = state.tasks.filter((task) => task.owner !== 'partner' && task.dueDate === today)
   const doneToday = todays.filter((task) => task.completed).length
   const todayPercent = todays.length ? Math.round((doneToday / todays.length) * 100) : 0
 
@@ -70,15 +79,45 @@ export default function TasksPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="My Tasks"
+        eyebrow="Tasks"
         title="Today, one little step at a time"
-        subtitle="Plan your day, break big things into subtasks, and let the tiny wins add up. Completing tasks earns you XP."
+        subtitle={
+          connected
+            ? `See your tasks and ${partnerName}’s daily steps side by side. Only you can edit or check off your own tasks.`
+            : 'Plan your day, break big things into subtasks, and let the tiny wins add up.'
+        }
         action={
           <button type="button" onClick={() => setFormState({ open: true, task: null })} className={primaryButton}>
             <Plus className="size-4" aria-hidden /> Add task
           </button>
         }
       />
+
+      {connected && (
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { value: 'all', label: 'All tasks' },
+              { value: 'me', label: 'Mine' },
+              { value: 'partner', label: partnerName },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setOwnerFilter(item.value)}
+              className={cn(
+                'inline-flex h-9 items-center rounded-full px-4 text-xs font-extrabold transition-colors',
+                ownerFilter === item.value
+                  ? 'bg-her text-white shadow-[0_8px_18px_-12px_rgba(244,91,154,0.9)]'
+                  : 'border border-white bg-white/80 text-muted-foreground hover:text-ink',
+              )}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-white bg-white/80 p-4 shadow-[0_16px_40px_-32px_rgba(118,81,165,0.6)] sm:col-span-2">

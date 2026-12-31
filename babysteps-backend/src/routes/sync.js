@@ -80,9 +80,10 @@ function mapGoal(row, myId) {
   }
 }
 
-function mapTask(row) {
+function mapTask(row, myId) {
   return {
     id: row.id,
+    owner: row.user_id === myId ? 'me' : 'partner',
     title: row.title,
     priority: row.priority,
     dueDate: row.due_date,
@@ -119,7 +120,7 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
   router.use(requireAuth)
 
   // Full snapshot for the signed-in user:
-  // - ALL goals of both connected partners (tasks always remain 100% private)
+  // - ALL goals and tasks of both connected partners
   router.get('/sync', async (req, res) => {
     const db = getDb()
     const myId = req.user.id
@@ -131,9 +132,13 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
     if (partnerId) goalFilters.push(`owner_user_id.eq.${partnerId}`)
     if (roomId) goalFilters.push(`pair_room_id.eq.${roomId}`)
 
+    const taskQuery = partnerId
+      ? db.from('tasks').select('*').or(`user_id.eq.${myId},user_id.eq.${partnerId}`)
+      : db.from('tasks').select('*').eq('user_id', myId)
+
     const [goalsRes, tasksRes, betsRes, encRes, notifRes] = await Promise.all([
       db.from('goals').select('*').or(goalFilters.join(',')),
-      db.from('tasks').select('*').eq('user_id', myId),
+      taskQuery,
       db.from('bets').select('*').or(`challenger_id.eq.${myId},target_id.eq.${myId}`),
       roomId
         ? db
@@ -152,7 +157,6 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
     ])
 
     // Every goal belonging to either partner (or shared between the couple) is visible.
-    // Personal tasks stay strictly private to `user_id = myId`.
     const visibleGoals = (goalsRes.data ?? []).filter((g) => {
       if (g.owner_user_id === myId) return true
       if (g.is_shared_couple_goal && roomId && g.pair_room_id === roomId) return true
@@ -165,7 +169,7 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
       roomId,
       partnerOnline: partnerId ? Boolean(isUserOnline?.(partnerId)) : false,
       goals: visibleGoals.map((g) => mapGoal(g, myId)),
-      tasks: (tasksRes.data ?? []).map(mapTask),
+      tasks: (tasksRes.data ?? []).map((t) => mapTask(t, myId)),
       bets: (betsRes.data ?? []).map((b) => mapBet(b, myId)),
       encouragements: (encRes.data ?? []).map((e) => ({
         id: e.id,
@@ -353,7 +357,7 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
     return res.json({ ok: true })
   })
 
-  // Tasks CRUD (private to the signed-in user; syncs across that user's own devices only)
+  // Tasks CRUD (visible to connected partner; only owner can edit/delete)
   router.post('/tasks', async (req, res) => {
     const parsed = taskSchema.safeParse(req.body)
     if (!parsed.success) {
@@ -362,6 +366,7 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid task.' })
     }
     const db = getDb()
+    const conn = await getPartnerConnection(db, req.user.id)
     const row = {
       id: parsed.data.id ?? uid('task'),
       user_id: req.user.id,
@@ -376,26 +381,68 @@ export function createSyncRouter({ emitToUser, emitToPair, isUserOnline }) {
       reminder: parsed.data.reminder ?? null,
       updated_at: new Date().toISOString(),
     }
+    const existingTask = parsed.data.id
+      ? await db.from('tasks').select('id, user_id').eq('id', row.id).maybeSingle()
+      : { data: null }
+    if (existingTask.data && existingTask.data.user_id !== req.user.id) {
+      return res.status(403).json({ error: 'You can only edit your own tasks.' })
+    }
+    const isNew = existingTask.data == null
     const { data, error } = await db.from('tasks').upsert(row).select('*').single()
     if (error) {
       // eslint-disable-next-line no-console
       console.error('Task upsert error:', error)
       return res.status(500).json({ error: 'Could not save task.' })
     }
-    emitToUser?.(req.user.id, 'sync:updated', {
-      scope: 'tasks',
-      byUserId: req.user.id,
-    })
-    return res.status(201).json({ task: mapTask(data) })
+    if (conn) {
+      emitToPair?.(
+        conn.roomId,
+        'sync:updated',
+        {
+          scope: 'tasks',
+          action: isNew ? 'created' : 'updated',
+          byUserId: req.user.id,
+          title: row.title,
+        },
+        [req.user.id, conn.partner?.id],
+      )
+      if (isNew && conn.partner?.id) {
+        void sendPushToUser({
+          userId: conn.partner.id,
+          title: `${req.user.nickname || req.user.name} added a task`,
+          body: row.title,
+          data: { type: 'task', taskId: row.id },
+        })
+      }
+    } else {
+      emitToUser?.(req.user.id, 'sync:updated', {
+        scope: 'tasks',
+        action: isNew ? 'created' : 'updated',
+        byUserId: req.user.id,
+        title: row.title,
+      })
+    }
+    return res.status(201).json({ task: mapTask(data, req.user.id) })
   })
 
   router.delete('/tasks/:id', async (req, res) => {
     const db = getDb()
+    const conn = await getPartnerConnection(db, req.user.id)
     await db.from('tasks').delete().eq('id', req.params.id).eq('user_id', req.user.id)
-    emitToUser?.(req.user.id, 'sync:updated', {
-      scope: 'tasks',
-      byUserId: req.user.id,
-    })
+    if (conn) {
+      emitToPair?.(
+        conn.roomId,
+        'sync:updated',
+        { scope: 'tasks', action: 'deleted', byUserId: req.user.id },
+        [req.user.id, conn.partner?.id],
+      )
+    } else {
+      emitToUser?.(req.user.id, 'sync:updated', {
+        scope: 'tasks',
+        action: 'deleted',
+        byUserId: req.user.id,
+      })
+    }
     return res.json({ ok: true })
   })
 

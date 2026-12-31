@@ -52,6 +52,7 @@ export interface SubTask {
 
 export interface Task {
   id: string
+  owner?: 'me' | 'partner'
   title: string
   priority: Priority
   dueDate: string

@@ -292,6 +292,7 @@ class SubTask {
 class TaskItem {
   const TaskItem({
     required this.id,
+    this.owner = Owner.me,
     required this.title,
     required this.priority,
     required this.dueDate,
@@ -304,6 +305,7 @@ class TaskItem {
   });
 
   final String id;
+  final Owner owner;
   final String title;
   final Priority priority;
   final String dueDate;
@@ -316,6 +318,7 @@ class TaskItem {
 
   TaskItem copyWith({
     String? id,
+    Owner? owner,
     String? title,
     Priority? priority,
     String? dueDate,
@@ -328,6 +331,7 @@ class TaskItem {
   }) =>
       TaskItem(
         id: id ?? this.id,
+        owner: owner ?? this.owner,
         title: title ?? this.title,
         priority: priority ?? this.priority,
         dueDate: dueDate ?? this.dueDate,
@@ -342,6 +346,7 @@ class TaskItem {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
+        'owner': owner.name,
         'title': title,
         'priority': priority.name,
         'dueDate': dueDate,
@@ -355,6 +360,7 @@ class TaskItem {
 
   factory TaskItem.fromJson(Map<String, dynamic> json) => TaskItem(
         id: json['id'] as String? ?? '',
+        owner: _enumByName(Owner.values, json['owner'] as String?, Owner.me),
         title: json['title'] as String? ?? '',
         priority:
             _enumByName(Priority.values, json['priority'] as String?, Priority.medium),
